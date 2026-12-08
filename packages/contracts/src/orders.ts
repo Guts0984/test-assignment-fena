@@ -89,6 +89,8 @@ export const stockWarningSchema = z.object({
   available: z.number().int().nonnegative(),
 });
 
+export type StockWarning = z.infer<typeof stockWarningSchema>;
+
 export const quoteSchema = z.object({
   ...totals,
   coupon: z
