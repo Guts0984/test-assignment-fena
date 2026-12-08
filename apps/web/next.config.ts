@@ -6,6 +6,9 @@ const config: NextConfig = {
   // Monorepo: trace workspace deps from the repo root into the standalone bundle.
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   poweredByHeader: false,
+  typedRoutes: true,
+  // Workspace packages ship TS sources under the @fena/source condition.
+  transpilePackages: ['@fena/domain', '@fena/contracts'],
   reactStrictMode: true,
 };
 

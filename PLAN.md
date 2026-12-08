@@ -150,6 +150,7 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 | tw-animate-css | ^1.4.0 | Replaces deprecated `tailwindcss-animate`. |
 | class-variance-authority / clsx / tailwind-merge | ^0.7.1 / ^2.1.1 / ^3.7.3 | |
 | lucide-react | ^1.89.0 | |
+| radix-ui | ^1.8.3 | Unified Radix primitives package used by shadcn `new-york` components (added by `shadcn add`). |
 | sonner | ^2.0.8 | Toasts (shadcn `toast` is deprecated). |
 | next-themes | ^0.4.6 | |
 | @tanstack/react-query | ^5.108.7 | |
