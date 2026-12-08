@@ -1,0 +1,10 @@
+{
+  "extends": "@fena/config/tsconfig/base.json",
+  "compilerOptions": {
+    "lib": ["dom", "es2024"],
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["playwright.config.ts", "tests", "support"]
+}

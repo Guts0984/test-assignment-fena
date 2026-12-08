@@ -1,0 +1,17 @@
+{
+  "name": "@fena/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Playwright journeys against the full Docker stack (compose.e2e.yaml)",
+  "scripts": {
+    "test": "playwright test",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@fena/config": "workspace:*",
+    "@playwright/test": "^1.65.2"
+  }
+}

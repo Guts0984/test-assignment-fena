@@ -1,0 +1,51 @@
+# E2E stack: the production compose + test settings + a Playwright runner.
+#   docker compose -f compose.yaml -f compose.e2e.yaml up -d --build --wait
+#   docker compose -f compose.yaml -f compose.e2e.yaml run --rm e2e
+#   docker compose -f compose.yaml -f compose.e2e.yaml down -v
+# Own project + volumes and no published ports: runs next to your dev stack, never
+# touches its data.
+name: fena-e2e
+
+x-test-env: &test-env
+  NODE_ENV: e2e
+  # 15 s: short enough to test expiry, long enough for a UI journey on a slow CI runner.
+  PAYMENT_TTL_SECONDS: '15'
+  EMAIL_FAILURE_RATE: '0'
+  REFUND_FAILURE_RATE: '0'
+  # The runner reaches the app as http://nginx; the BFF's CSRF check compares Origin to this.
+  APP_ORIGIN: http://nginx
+
+services:
+  migrate:
+    environment: *test-env
+  api:
+    environment: *test-env
+  worker:
+    environment: *test-env
+  web:
+    environment: *test-env
+  nginx:
+    ports: !reset []
+    volumes:
+      - ./infra/nginx/trusted-proxy.e2e.conf:/etc/nginx/trusted-proxy/e2e.conf:ro
+  mailpit:
+    ports: !reset []
+
+  e2e:
+    build:
+      context: .
+      dockerfile: infra/docker/e2e.Dockerfile
+    image: fena-e2e:local
+    profiles: [e2e]
+    working_dir: /repo/apps/e2e
+    environment:
+      BASE_URL: http://nginx
+      MAILPIT_URL: http://mailpit:8025
+      CI: ${CI:-}
+    volumes:
+      # Reports and traces land on the host (CI uploads them as artifacts).
+      - ./apps/e2e/playwright-report:/repo/apps/e2e/playwright-report
+      - ./apps/e2e/test-results:/repo/apps/e2e/test-results
+      - ./apps/e2e/audit:/repo/apps/e2e/audit
+    depends_on:
+      nginx: { condition: service_healthy }
