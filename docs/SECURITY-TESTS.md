@@ -25,6 +25,15 @@ Adversarial tests run against the real Nest app with real Postgres and Redis (`c
 | Spoofed `X-Forwarded-For` / `X-Real-IP` from the browser | nginx overwrites them; the BFF sends `X-Client-Ip` from `X-Real-IP` | covered in E2E (Block 17) | ⏳ |
 | nginx `limit_req` on `/api/auth` under a burst | 429 JSON from nginx | covered in E2E (Block 17) | ⏳ |
 
+## Catalogue & coupons (Block 6): `apps/api/test/catalog.int.test.ts`
+
+| Attack | Expected | Actual | Status |
+|--------|----------|--------|--------|
+| SQL / LIKE wildcards in `search` (`%`, `_`, `' OR 1=1 --`, `\\`) | Matched literally, no extra rows | empty result, 200 | ✅ |
+| Tampered or malformed pagination cursor, out-of-range `limit` | 400 `VALIDATION_FAILED`, never 500 | 400 | ✅ |
+| Reading another customer's coupons | Only own coupons returned (`/me/coupons` takes no id) | own only | ✅ |
+| Price-list leak (the other currency's price in the payload) | Only the customer-currency price is returned | as expected | ✅ |
+
 Redis-down behaviour: login fails closed (500 → the BFF shows a generic error), because Redis holds both sessions and counters. Accepted for this scope.
 
 ## Mutation check

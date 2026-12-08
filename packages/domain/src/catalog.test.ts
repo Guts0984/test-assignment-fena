@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aProduct } from '../test/builders.js';
-import { availabilityOf, canReserve, isPurchasable, priceFor } from './catalog.js';
+import { availabilityOf, canReserve, catalogEntry, isPurchasable, priceFor } from './catalog.js';
 
 describe('priceFor [R-PRICE-2]', () => {
   it('picks the price list entry of the customer currency', () => {
@@ -60,4 +60,52 @@ describe('canReserve [R-STOCK-2]', () => {
       );
     },
   );
+});
+
+describe('catalogEntry [R-PRICE-2, R-VAT-1, R-STOCK-1]', () => {
+  it('prices in the customer currency with the delivery-country VAT', () => {
+    const p = aProduct({ priceGbpMinor: 1000, priceEurMinor: 1200 });
+    expect(catalogEntry(p, { currency: 'GBP', deliveryCountry: 'GB' })).toMatchObject({
+      unitPriceMinor: 1000,
+      unitPriceInclVatMinor: 1200,
+    });
+    // Currency and country are independent: EUR price, GB VAT.
+    expect(catalogEntry(p, { currency: 'EUR', deliveryCountry: 'GB' })).toMatchObject({
+      unitPriceMinor: 1200,
+      unitPriceInclVatMinor: 1440,
+    });
+    expect(catalogEntry(p, { currency: 'GBP', deliveryCountry: 'IE' })).toMatchObject({
+      unitPriceInclVatMinor: 1230,
+    });
+  });
+
+  it('rounds the VAT half-up on odd cents', () => {
+    // 11999 × 23% = 2759.77 → 2760
+    const p = aProduct({ priceGbpMinor: 11999 });
+    expect(catalogEntry(p, { currency: 'GBP', deliveryCountry: 'IE' }).unitPriceInclVatMinor).toBe(
+      14759,
+    );
+  });
+
+  it('has no price and no stock count when not sold in the currency', () => {
+    expect(
+      catalogEntry(aProduct({ priceEurMinor: null }), { currency: 'EUR', deliveryCountry: 'IE' }),
+    ).toEqual({
+      unitPriceMinor: null,
+      unitPriceInclVatMinor: null,
+      availability: 'not_sold_in_currency',
+      remaining: null,
+    });
+  });
+
+  it.each([
+    { inStock: 12, backorder: false, remaining: 12 },
+    { inStock: 3, backorder: false, remaining: 3 },
+    { inStock: 0, backorder: false, remaining: 0 },
+    { inStock: 0, backorder: true, remaining: null },
+    { inStock: -2, backorder: true, remaining: null },
+  ])('remaining for stock $inStock (backorder $backorder) → $remaining', (c) => {
+    const p = aProduct({ inStock: c.inStock, allowSellingWhenOutOfStock: c.backorder });
+    expect(catalogEntry(p, { currency: 'GBP', deliveryCountry: 'GB' }).remaining).toBe(c.remaining);
+  });
 });

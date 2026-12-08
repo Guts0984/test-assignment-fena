@@ -13,6 +13,8 @@ import { DatabaseModule } from './infra/database/database.module.js';
 import { EventsModule } from './infra/events/events.module.js';
 import { HealthModule } from './infra/health/health.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CatalogModule } from './modules/catalog/catalog.module.js';
+import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { SessionGuard } from './modules/auth/session.guard.js';
 import { OutboxModule } from './infra/outbox/outbox.module.js';
 import { QueueModule } from './infra/queue/queue.module.js';
@@ -65,6 +67,8 @@ const requestId = (req: IncomingMessage, res: ServerResponse): string => {
     EventsModule,
     HealthModule,
     AuthModule,
+    CatalogModule,
+    CouponsModule,
   ],
   providers: [
     // Order matters: BFF trust first, then the customer session.
