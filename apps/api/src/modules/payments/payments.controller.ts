@@ -1,6 +1,6 @@
-import { type OrderDetail, type PayRequest, payRequestSchema } from '@fena/contracts';
+import { type OrderDetail, type PayRequest, payRequestSchema } from '@fena/api-schema';
 import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
-import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator.js';
+import { IdempotencyKey } from '../../infra/idempotency/idempotency-key.decorator.js';
 import { CurrentCustomer } from '../auth/auth.decorators.js';
 import type { CustomerRow } from '../customers/customers.repository.js';
 import { toOrderDetail } from '../orders/orders.mapper.js';

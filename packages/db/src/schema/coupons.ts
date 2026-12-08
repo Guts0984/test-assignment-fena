@@ -9,7 +9,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { nullableTimestamp, uuidV7Pk } from './columns.js';
+import { timestamptz, uuidV7Pk } from './columns.js';
 import { customers } from './customers.js';
 import { productCategory } from './enums.js';
 import { orders } from './orders.js';
@@ -26,7 +26,7 @@ export const discountCoupons = pgTable(
     expired: boolean('expired').notNull().default(false),
     discountPercentage: integer('discount_percentage').notNull(),
     category: productCategory('category'),
-    usedAt: nullableTimestamp('used_at'),
+    usedAt: timestamptz('used_at'),
     usedOrderId: uuid('used_order_id').references((): AnyPgColumn => orders.id),
   },
   (t) => [

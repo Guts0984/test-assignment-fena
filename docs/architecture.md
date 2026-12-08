@@ -55,7 +55,7 @@ flowchart LR
 | Load balancer / nginx | Public: everything → web; per-IP `limit_req` (stricter on `/api/auth/login`), request id, SSE pass-through. Internal listener: load-balances web → API replicas |
 | Next.js web (UI + **BFF**) | UI rendering; BFF route handlers `/api/*`: session cookie (httpOnly) ↔ session token, CSRF/Origin check, forwards client IP + request id + internal token, calls Orders API, shapes view models for screens, normalises errors, proxies SSE stream |
 | Orders API (internal) | Authenticates BFF (internal token) + session token, business operations: login/lockout, catalogue, quote, create order, payment stub, refund request, SSE source. Writes state + outbox atomically. Never does slow I/O in request path. No cookies, no browser concerns |
-| Worker | Outbox relay, delayed expiry + sweeper, email sending with retry/DLQ, refund processing, idempotency-key cleanup |
+| Worker | Outbox relay, delayed expiry + sweeper, email sending with retries, refund processing, idempotency-key cleanup |
 | PostgreSQL | Source of truth, constraints, row locks for stock/coupon, outbox table |
 | Redis | BullMQ queues, sessions, rate-limit counters, pub/sub for live updates |
 | Email provider | Real delivery (local: Mailpit) |
@@ -139,7 +139,7 @@ sequenceDiagram
   E->>M: SMTP send
   alt failure
     E->>P: status=retrying, attempts+1, last_error
-    Note over E: exponential backoff, up to 8 attempts → DLQ + status=failed
+    Note over E: exponential backoff, up to 8 attempts → status=failed (job kept in the failed list)
   else success
     E->>P: status=sent, order_events(email_sent)
   end
@@ -177,7 +177,7 @@ In production the internal hop is a service-mesh/internal LB (Kubernetes Service
 | API crashes after commit, before enqueue | Outbox row still pending → relay enqueues later |
 | Redis loses delayed expiry job | Sweeper expires overdue orders every 30 s |
 | Worker down for an hour | Jobs wait in Redis; outbox grows; on restart, backlog processed; payments already blocked by `expires_at` guard in SQL |
-| SMTP down | Email retries with backoff → DLQ → replay script; payment unaffected |
+| SMTP down | Email retries with backoff → failed list → `emails:retry` script; payment unaffected |
 | Two API replicas | Sessions/limits/pubsub in Redis; SSE fan-out via pub/sub; BFF reaches them through the internal LB |
 | API down | BFF returns 503 `UPSTREAM_UNAVAILABLE` with friendly UI; pages show error boundary with retry |
 | Two workers | BullMQ guarantees single consumer per job; relay uses `SKIP LOCKED`; handlers idempotent |
@@ -197,7 +197,7 @@ In production the internal hop is a service-mesh/internal LB (Kubernetes Service
 | Payments/refunds | **Simulated** stub, user-chosen outcome | PSP (Stripe/Fena) intents + signed webhooks, reconciliation job |
 | Auth | **Simulated** demo login + lockout | Real IdP (OIDC), MFA, CAPTCHA after N fails, device fingerprint |
 | Secrets/config | `.env` | Secret manager, per-env config |
-| Observability | pino JSON logs, health endpoints | OpenTelemetry traces, metrics (queue depth, DLQ size, expiry lag), alerts, dashboards |
+| Observability | pino JSON logs, health endpoints | OpenTelemetry traces, metrics (queue depth, failed jobs, expiry lag), alerts, dashboards |
 | DB | Single PG container | Managed PG, PITR backups, read replica, migration pipeline |
 | TLS | none (localhost) | TLS everywhere, HSTS, secure cookies |
 

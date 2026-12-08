@@ -1,8 +1,8 @@
-import { integrationPreset } from '@fena/config/vitest';
+import { integrationConfig } from '../../vitest.shared.js';
 import swc from 'unplugin-swc';
 
 // Nest DI needs emitDecoratorMetadata, which esbuild (Vite's default) can't emit → SWC.
-export default integrationPreset({
+export default integrationConfig({
   plugins: [
     swc.vite({
       module: { type: 'es6' },

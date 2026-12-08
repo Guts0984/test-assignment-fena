@@ -4,19 +4,19 @@ Two layers (BFF pattern):
 
 | Layer                                                                    | Who calls it           | Base                                    | Auth                                                                            |
 | ------------------------------------------------------------------------ | ---------------------- | --------------------------------------- | ------------------------------------------------------------------------------- |
-| **BFF API** (Next.js Route Handlers, `apps/web/src/app/api/**/route.ts`) | Browser only           | `/api` via nginx `:8080`                | httpOnly cookie `fena_sid` (set/cleared by the BFF) + Origin check on mutations |
+| **BFF API** (Next.js Route Handlers, `apps/web/app/api/**/route.ts` → `src/_app/api-routes`) | Browser only           | `/api` via nginx `:8080`                | httpOnly cookie `fena_sid` (set/cleared by the BFF) + Origin check on mutations |
 | **Orders API** (NestJS, internal)                                        | BFF only (server-side) | `http://nginx:8081/v1` (Docker network) | `X-Internal-Token: <INTERNAL_API_TOKEN>` + `Authorization: Session <token>`     |
 
-The tables below describe the **Orders API**. The BFF mirrors the same resources under `/api/*` (minus `/v1`) and differs only where listed in "BFF specifics". All schemas live in `packages/contracts` (zod); the BFF validates Orders API responses before returning them.
+The tables below describe the **Orders API**. The BFF mirrors the same resources under `/api/*` (minus `/v1`) and differs only where listed in "BFF specifics". All schemas live in `packages/api-schema` (zod); the BFF validates Orders API responses before returning them.
 
 ### BFF specifics
 
 - `POST /api/auth/login` → calls `POST /v1/auth/sessions` → receives `{ sessionToken, expiresAt, customer }` → sets `fena_sid` cookie (`HttpOnly; SameSite=Lax; Path=/; Secure=${COOKIE_SECURE}; Expires`) → returns `{ customer }` only (token never reaches JS).
 - `POST /api/auth/logout` → `DELETE /v1/auth/sessions/current` → clears cookie.
 - Every BFF → API call adds: `X-Internal-Token`, `Authorization: Session <cookie value>`, `X-Client-Ip` (from nginx `X-Real-IP`), `X-Request-Id`, and forwards `Idempotency-Key`.
-- Mutations require `Origin`/`Sec-Fetch-Site` same-origin and `content-type: application/json` → else 403 `CSRF_REJECTED`.
+- CSRF: the proxy (`apps/web/proxy.ts`) rejects any non-GET `/api/*` request whose `Origin`/`Sec-Fetch-Site` isn't same-origin → 403 `CSRF_REJECTED`. Bodies must be `content-type: application/json` (else 400 `VALIDATION_FAILED`), so a plain HTML form can't post either.
 - Orders API 401 → BFF clears cookie and returns 401; API unreachable/5xx → 503 `UPSTREAM_UNAVAILABLE` (no internal details leaked).
-- View-model endpoints (BFF-only, aggregate several API calls for one screen): `GET /api/views/checkout` → `{ customer, coupons, cartQuote? }`; `GET /api/views/order/:id` → order detail (timeline included).
+- View-model endpoint (BFF-only): `GET /api/views/order/:id` → order detail (timeline included), refetched by the order page after live updates. The checkout view model (`{ customer, coupons }`) is loaded server-side only, so it has no route.
 - `GET /api/orders/events` streams the Orders API SSE (`/v1/orders/events`) through a Route Handler (`ReadableStream`, aborted on client disconnect).
 
 ## Conventions (Orders API)
@@ -95,7 +95,7 @@ event: ready         (first frame on connect; carries retry: 3000 and serverTime
 
 Client reaction: invalidate TanStack Query keys `['orders']` and `['order', orderId]`; toast for terminal changes (paid, expired, refunded, email failed).
 
-## Error codes (`packages/contracts/errors.ts`)
+## Error codes (`packages/api-schema/errors.ts`)
 
 `VALIDATION_FAILED, UNAUTHENTICATED, ROUTE_NOT_FOUND, CSRF_REJECTED (BFF), UPSTREAM_UNAVAILABLE (BFF), INVALID_CREDENTIALS, TOO_MANY_ATTEMPTS, RATE_LIMITED, CUSTOMER_NOT_FOUND, EMAIL_MISMATCH, PRODUCT_NOT_FOUND, PRODUCT_NOT_AVAILABLE_IN_CURRENCY, INSUFFICIENT_STOCK, COUPON_NOT_FOUND, COUPON_EXPIRED, COUPON_ALREADY_USED, COUPON_NOT_APPLICABLE, ORDER_NOT_FOUND, ORDER_NOT_PAYABLE, ORDER_EXPIRED, ORDER_NOT_REFUNDABLE, INVALID_ORDER_ITEMS (422: empty / >20 lines / qty outside 1–20 after merging duplicates), INVALID_TRANSITION (409), IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, INTERNAL_ERROR`
 

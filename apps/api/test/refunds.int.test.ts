@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { orderDetailSchema } from '@fena/contracts';
+import { orderDetailSchema } from '@fena/api-schema';
 import { discountCoupons, orders, outbox, refunds } from '@fena/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

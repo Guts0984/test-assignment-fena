@@ -14,7 +14,7 @@ HTTP ─▶ Controller ─▶ Service ─▶ Repository (Drizzle) ─▶ Postgre
            │             ├─ packages/domain  (pure fns: priceOrder, transition, evaluateCoupon…)
            │             └─ OutboxService / EventsPublisher / QueueProducer (Nest providers)
            ▼
-   zod schemas (packages/contracts) via @Body({ schema }) + StandardSchemaValidationPipe
+   zod schemas (packages/api-schema) via @Body({ schema }) + StandardSchemaValidationPipe
 ```
 
 | Layer | Responsibility | Must NOT |
@@ -28,9 +28,9 @@ HTTP ─▶ Controller ─▶ Service ─▶ Repository (Drizzle) ─▶ Postgre
 Rules:
 - Business **rules** live in `packages/domain` (shared with web for the checkout preview and with the worker). Services **orchestrate**: they call `priceOrder()`, get a `Result`, and on `err` throw `new DomainException(result.error.code, result.error.details)`.
 - One global `DomainExceptionFilter` maps `code → HTTP status` (`error-http-map.ts`, exhaustive `satisfies Record<ErrorCode, number>`) and formats `{ error, requestId }`. Unknown errors → 500 `INTERNAL_ERROR`, logged with stack.
-- Time and ids through injectable providers: `ClockService` (`now()`), `IdService` → tests override them.
+- Time through the injectable `ClockService` (`now()`) → tests override it.
 - Transactions: `DatabaseService.transaction(async (tx) => …)`; repository methods take `tx?: Tx` as the last parameter. Rollback on throw.
-- DTO typing: `type CreateOrderDto = z.infer<typeof createOrderSchema>` from `packages/contracts` (no class-validator classes).
+- DTO typing: `type CreateOrderDto = z.infer<typeof createOrderSchema>` from `packages/api-schema` (no class-validator classes).
 - Response mapping: `OrdersMapper` (static or injectable) → contracts response types; controllers never return raw DB rows.
 
 ## 2. apps/api layout
@@ -52,7 +52,7 @@ src/
     exceptions/domain.exception.ts
     errors/error-http-map.ts
     interceptors/request-id.interceptor.ts   (X-Request-Id from nginx, else uuid)
-    services/clock.service.ts  id.service.ts
+    clock.service.ts
   infra/
     database/   database.module.ts  database.service.ts (pg Pool + drizzle, transaction())
     redis/      redis.module.ts     redis.service.ts (ioredis client + shared subscriber)
@@ -79,26 +79,24 @@ Module dependencies: `orders` imports `customers`, `catalog` (ProductsRepository
 ```
 src/
   main.ts                 NestFactory.createApplicationContext(WorkerModule); enableShutdownHooks()
-  worker.module.ts        ConfigModule, DatabaseModule, RedisModule, BullModule.forRootAsync + registerQueue(outbox, order-expiry, email, email-dlq, refund, maintenance)
-  scheduling/
-    schedulers.service.ts       OnApplicationBootstrap → queue.upsertJobScheduler(...):
-                                  outbox-relay   every 1000 ms
-                                  expiry-sweeper every 30000 ms
-                                  idempotency-gc every 1 h
+  worker.module.ts        ConfigModule, LoggerModule, InfraModule + one module per job area
+  schedulers.service.ts   OnApplicationBootstrap → queue.upsertJobScheduler(...):
+                            outbox-relay every 1 s · expiry-sweeper every 30 s · idempotency-gc every 1 h
+  infra/       infra.module.ts (BullModule + registerQueue with per-queue retry defaults)
+               database.service.ts  redis.service.ts  events.publisher.ts  clock.service.ts
   outbox/      outbox-relay.processor.ts   outbox-relay.service.ts   outbox.repository.ts
   expiry/      expiry.processor.ts         expiry.service.ts         (expire one + sweep)
-  email/       email.processor.ts          email.service.ts          email-notifications.repository.ts
-               mail-transport.service.ts (nodemailer; overridable in tests)   templates/ (pure render fns from packages/platform)
-  refunds/     refund.processor.ts         refund.service.ts         payment-provider.stub.ts
-  shared/      orders.repository.ts  products.repository.ts  events.publisher.ts  clock.service.ts
-  health/      healthcheck.ts (compose healthcheck script: Redis ping + heartbeat key)
-  scripts/     dlq-replay.ts
-  testing/     test-hooks.service.ts (only NODE_ENV=test|e2e: forced email failures from Redis key)
+  email/       email.processor.ts          email.service.ts          mail-transport.service.ts (nodemailer + EMAIL_FAILURE_RATE)
+  refunds/     refund.processor.ts         refund.service.ts         refunds.repository.ts   payment-provider.stub.ts
+  maintenance/ maintenance.processor.ts    maintenance.service.ts    (idempotency-key cleanup)
+  shared/      orders.repository.ts        email-notifications.repository.ts
+  health/      heartbeat.service.ts (refreshes a 15 s Redis key)   healthcheck.ts (compose: key exists?)
+  scripts/     retry-failed-emails.ts
 ```
 
-Processors are `@Processor('email') class EmailProcessor extends WorkerHost` → `process(job)` delegates to `EmailService.send(job.data)`. Retryable failure → throw; non-retryable → `UnrecoverableError`. `@OnWorkerEvent('failed')` with `job.attemptsMade >= job.opts.attempts` → mark `failed` + add to `email-dlq` + timeline event.
+Processors are `@Processor('email') class EmailProcessor extends WorkerHost` → `process(job)` delegates to `EmailService.send(job.data, { finalAttempt })`. A failure is recorded and rethrown so BullMQ retries it; on the final attempt the notification becomes `failed` + an `email_failed` timeline event, and the job stays in BullMQ's failed list.
 
-Repositories duplicated between api and worker are intentionally small (different queries per app). Shared pieces that are framework-free live in packages: Drizzle schema/client factory (`packages/db`), queue names + job payload zod schemas + SSE event types + email templates (`packages/platform`), rules (`packages/domain`).
+Repositories duplicated between api and worker are intentionally small (different queries per app). Shared pieces that are framework-free live in packages: Drizzle schema/client factory (`packages/db`), typed outbox + queue names + job payload zod schemas + pub/sub channels + email templates (`packages/messaging`), rules (`packages/domain`).
 
 Job options defaults: `removeOnComplete: { age: 86400, count: 1000 }`, `removeOnFail: { age: 604800 }`.
 
@@ -115,9 +113,9 @@ Paid orders: after payment commit the API calls `queue.remove('expire:<id>')` be
 
 - `PasswordService`: argon2id (`memoryCost 19456, timeCost 2, parallelism 1`); `DUMMY_HASH` computed in `onModuleInit` for unknown emails.
 - `LockoutService` (Redis):
-  - keys: `lf:{sha256(lower(email))}:{ip}` (fails, TTL 15 min, lock when ≥5 → `ll:{…}` TTL 15 min), `lfip:{ip}` (fails, TTL 15 min, lock ≥30).
+  - two `rate-limiter-flexible` Redis limiters: `login:pair:{sha256(lower(email))}:{ip}` (5 per 15 min, then blocked 15 min) and `login:ip:{ip}` (30 per 15 min, then blocked 15 min).
   - Lua script for atomic `INCR + EXPIRE NX` and lock set.
-  - `AuthService.login` order: ip lock → pair lock → verify password → on fail incr both → on success `DEL lf:…`.
+  - `AuthService.login` order: ip lock → pair lock → verify password → on fail incr both → on success reset the pair limiter and reward the IP limiter.
 - `SessionService`: token = `randomBytes(32).base64url`, Redis `sess:{sha256(token)}` → `{ customerId, createdAt }`, TTL 7 d sliding (refresh if <6 d left). Returned once in `POST /v1/auth/sessions`; the **BFF** stores it in the httpOnly cookie. `DELETE /v1/auth/sessions/current` deletes the key.
 - Client IP: `@ClientIp()` reads `X-Client-Ip`, which the BFF copies from nginx's `X-Real-IP` (nginx always overwrites it). Trusted only because the internal-token guard passed. Missing/invalid → reject login with 400 (never fall back to a shared key like the BFF's IP — that would let one attacker lock everyone).
 - CSRF/Origin: handled in the BFF, not here.
@@ -164,7 +162,7 @@ Idempotency is handled by `IdempotencyService.run(customerId, scope, key, body, 
 
 ## 6. Live updates
 
-- `EventsPublisher` (api + worker) → `PUBLISH orders:{customerId} json` (event schema from `packages/platform`).
+- `EventsPublisher` (api + worker) → `PUBLISH orders:{customerId} json` (event schema from `packages/api-schema`).
 - `LiveController` `@Sse('orders/events')` returns an `Observable<MessageEvent>` from `LiveService`, which holds **one shared Redis subscriber per API instance** (`redis.duplicate()`) and fans out in memory by customerId (an RxJS `Subject` per customer, ref-counted) — no Redis connection per browser tab. Heartbeat 15 s via `interval`. Cleanup on `req.on('close')`.
 
 ## 7. Config (`.env.example` keys)
@@ -194,7 +192,7 @@ SEED_RESET=false
 ## 8. Observability
 
 - pino JSON, `requestId`, redaction paths (`req.headers.cookie`, `password`, `*.email` masked).
-- Health: `GET /v1/health` (Terminus `HealthIndicatorService`: db `SELECT 1`, redis `PING`). Worker: compose healthcheck runs `node dist/healthcheck.js` (Redis ping + last scheduler heartbeat key `worker:hb` < 10 s).
+- Health: `GET /v1/health` (Terminus `HealthIndicatorService`: db `SELECT 1`, redis `PING`). Worker: compose healthcheck runs `node dist/health/healthcheck.js` (the `worker:hb` key, refreshed every 5 s with a 15 s TTL, still exists).
 - Graceful shutdown: API stops accepting, closes SSE streams, drains; worker `worker.close()` waits for active jobs.
 
 ## 9. Testing focus (see testing skill)

@@ -27,7 +27,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   typedRoutes: true,
   // Workspace packages ship TS sources under the @fena/source condition.
-  transpilePackages: ['@fena/domain', '@fena/contracts'],
+  transpilePackages: ['@fena/domain', '@fena/api-schema'],
   reactStrictMode: true,
   headers: () =>
     Promise.resolve(

@@ -1,4 +1,4 @@
-import { QUEUES } from '@fena/platform';
+import { QUEUES } from '@fena/messaging';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { OutboxRelayService } from './outbox-relay.service.js';
 

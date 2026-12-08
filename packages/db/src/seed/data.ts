@@ -2,16 +2,14 @@
 // chosen to cover every edge case (low stock, backorder, single-currency prices,
 // odd-cent rounding, category/global/expired coupons, country ≠ currency region).
 
-export const DEMO_PASSWORD = 'Password123!';
+import type { Currency, DeliveryCountry, ProductCategory } from '@fena/domain';
 
-type Country = 'GB' | 'IE';
-type Currency = 'GBP' | 'EUR';
-type Category = 'furniture' | 'electronics' | null;
+export const DEMO_PASSWORD = 'Password123!';
 
 export type SeedCoupon = {
   readonly code: string;
   readonly discountPercentage: number;
-  readonly category: Category;
+  readonly category: ProductCategory;
   readonly expired: boolean;
 };
 
@@ -19,7 +17,7 @@ export type SeedCustomer = {
   readonly id: string;
   readonly name: string;
   readonly email: string;
-  readonly deliveryCountry: Country;
+  readonly deliveryCountry: DeliveryCountry;
   readonly orderCurrency: Currency;
   readonly completedOrdersCount: number;
   readonly abandonedOrdersCount: number;
@@ -32,14 +30,14 @@ export type SeedProduct = {
   readonly shortDescription: string;
   readonly inStock: number;
   readonly allowSellingWhenOutOfStock: boolean;
-  readonly category: Category;
+  readonly category: ProductCategory;
   readonly priceList: { readonly gbpMinor?: number; readonly eurMinor?: number };
 };
 
 const coupon = (
   code: string,
   discountPercentage: number,
-  category: Category,
+  category: ProductCategory,
   expired = false,
 ): SeedCoupon => ({ code, discountPercentage, category, expired });
 
@@ -134,7 +132,7 @@ const product = (
   id: string,
   name: string,
   shortDescription: string,
-  category: Category,
+  category: ProductCategory,
   inStock: number,
   allowSellingWhenOutOfStock: boolean,
   gbpMinor: number | undefined,

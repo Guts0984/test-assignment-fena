@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
-import { ClockService } from '../../common/services/clock.service.js';
-import { IdService } from '../../common/services/id.service.js';
+import { ClockService } from '../../common/clock.service.js';
 import type { Env } from '../../config/env.schema.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 
@@ -14,7 +13,9 @@ export type Session = z.infer<typeof sessionSchema>;
 const sessionKey = (token: string): string =>
   `sess:${createHash('sha256').update(token).digest('hex')}`;
 
-const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/; // 32 random bytes, base64url
+/** 256-bit random token, base64url (43 chars). */
+const newSessionToken = (): string => randomBytes(32).toString('base64url');
+const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 
 /**
  * Opaque server-side sessions in Redis with a sliding TTL. Revocation = DEL (logout),
@@ -26,7 +27,6 @@ export class SessionService {
 
   constructor(
     private readonly redis: RedisService,
-    private readonly ids: IdService,
     private readonly clock: ClockService,
     config: ConfigService<Env, true>,
   ) {
@@ -34,7 +34,7 @@ export class SessionService {
   }
 
   async create(customerId: string): Promise<{ token: string; expiresAt: Date }> {
-    const token = this.ids.token();
+    const token = newSessionToken();
     const now = this.clock.now();
     const session: Session = { customerId, createdAt: now.toISOString() };
     await this.redis.client.set(sessionKey(token), JSON.stringify(session), 'EX', this.ttlSeconds);

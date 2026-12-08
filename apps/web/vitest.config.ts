@@ -1,23 +1,30 @@
-import path from 'node:path';
-import { unitPreset } from '@fena/config/vitest';
 import react from '@vitejs/plugin-react';
-import tsconfigPaths from 'vite-tsconfig-paths';
+import { unitConfig } from '../../vitest.shared.js';
 
-export default unitPreset({
-  plugins: [tsconfigPaths(), react()],
-  resolve: {
-    // `server-only` throws outside a React Server build; tests import BFF modules directly.
-    alias: { 'server-only': path.join(import.meta.dirname, 'test/server-only-stub.ts') },
-  },
+export default unitConfig({
+  plugins: [react()],
+  // `@/*` and `@test/*` imports, from tsconfig.json paths (built into Vite).
+  resolve: { tsconfigPaths: true },
   test: {
-    include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./test/setup.ts'],
-    // Component tests render Radix/sonner in jsdom; under parallel load 5 s is too tight.
-    testTimeout: 15_000,
     env: {
       ORDERS_API_URL: 'http://orders.test/v1',
       INTERNAL_API_TOKEN: 'test-internal-token-123',
       APP_ORIGIN: 'http://localhost:8080',
     },
+    projects: [
+      // Pure models and the BFF route handlers.
+      { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'] } },
+      // React components, in a simulated browser.
+      {
+        extends: true,
+        test: {
+          name: 'components',
+          include: ['src/**/*.test.tsx'],
+          environment: 'jsdom',
+          setupFiles: ['./test/dom-setup.tsx'],
+        },
+      },
+    ],
   },
 });

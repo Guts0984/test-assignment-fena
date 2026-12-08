@@ -1,10 +1,10 @@
-import { ERROR_MESSAGES } from '@fena/contracts';
+import { ERROR_MESSAGES } from '@fena/api-schema';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
-import { createInternalTokenVerifier, TOKEN_EXEMPT_PATHS } from './common/guards/internal-token.js';
+import { createInternalTokenVerifier, TOKEN_EXEMPT_PATHS } from './common/internal-token.js';
 import type { Env } from './config/env.schema.js';
 
 /** Shared by main.ts and integration tests so tests exercise the real app config. */

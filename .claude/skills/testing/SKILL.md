@@ -12,8 +12,8 @@ Goal: **few, sharp tests that prove business rules and failure handling**, not c
 | Layer       | Tool                       | Location                                                                                  | Runs against                                              | Speed |
 | ----------- | -------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----- |
 | Unit        | Vitest                     | `packages/*/src/**/*.test.ts`, `apps/web/src/**/model/*.test.ts`                          | pure functions                                            | ms    |
-| Component   | Vitest + RTL + MSW (jsdom) | `apps/web/src/features/**/components/*.test.tsx`                                          | rendered component, mocked HTTP                           | ms    |
-| BFF         | Vitest (node) + MSW (node) | `apps/web/src/app/api/**/*.test.ts`, `apps/web/src/shared/bff/*.test.ts`                  | Route Handlers called with `Request`; Orders API mocked   | ms    |
+| Component   | Vitest + RTL + MSW (jsdom) | `apps/web/src/**/ui/*.test.tsx`                                          | rendered component, mocked HTTP                           | ms    |
+| BFF         | Vitest (node) + MSW (node) | `apps/web/src/_app/api-routes/*.test.ts`                  | Route Handlers called with `Request`; Orders API mocked   | ms    |
 | Integration | Vitest (node)              | `apps/api/test/**/*.int.test.ts`, `apps/worker/test/**/*.int.test.ts`, `packages/db/test` | **real** Postgres 18 + Redis 8 (compose.test.yaml, tmpfs) | s     |
 | E2E         | Playwright                 | `apps/e2e/tests/*.spec.ts`                                                                | full compose stack via nginx :8080 + Mailpit API          | s–min |
 
@@ -98,7 +98,7 @@ Setup: `apps/api/test/setup.ts` boots the real Nest app (`Test.createTestingModu
 - Relay: two relays concurrently on the same pending rows → each outbox row enqueued once (assert BullMQ job count by id).
 - `expireOrder` twice → second is no-op; stock released once.
 - Sweeper expires an overdue order that has no delayed job.
-- Email handler: transport fails k times then succeeds → status `sent`, attempts k+1, one `email_sent` event; fails `attempts` times → `failed` + DLQ job exists.
+- Email handler: transport fails k times then succeeds → status `sent`, attempts k+1, one `email_sent` event; fails `attempts` times → `failed` + `email_failed` event.
 - Refund: `paid → refund_pending → refunded`, stock restored, coupon still used; refund twice → 409.
 - SSE fan-out: event published by worker reaches a subscriber on a second API app instance.
 
@@ -108,11 +108,12 @@ Worker tests: `Test.createTestingModule({ imports: [WorkerModule] })` with a uni
 
 - Call the exported `GET`/`POST` with `new Request('http://localhost/api/...', { headers, body })`; mock the Orders API with MSW node handlers typed by contracts.
 - Must exist: login sets `fena_sid` (HttpOnly, SameSite=Lax) and the response body has **no token**; logout clears it; every upstream call carries internal token, `Authorization: Session`, `X-Client-Ip` from `x-real-ip`, `X-Request-Id`, and forwards `Idempotency-Key`; mutation with foreign `Origin` → 403 `CSRF_REJECTED`; upstream 401 → 401 + cookie cleared; upstream unreachable → 503 `UPSTREAM_UNAVAILABLE` without internal details; upstream response failing the contract schema → 502/503 (never pass unvalidated data); SSE route streams chunks and aborts upstream when the client disconnects.
-- Server-only guard: a lint rule/test asserts no `"use client"` module imports `shared/bff` or `features/*/server`.
+- Server-only guard: server-only code is exported only from `index.server.ts`, and those modules start with `import 'server-only'` (a client import fails the build).
 
 ## 7. Component tests (apps/web)
 
-- Render with `renderWithProviders()` (QueryClient with `retry: false`, theme, nuqs test adapter). MSW handlers from `apps/web/test/msw/handlers.ts` built on contracts schemas (`satisfies`) so mocks can't drift from the API.
+- Two setup files in `apps/web/test`: `setup.ts` (every test: the shared MSW `server`, unmocked requests fail, `server-only` mocked) and `dom-setup.tsx` (component tests: jsdom shims, `next/navigation` mock, cleanup, `renderWithProviders()` = QueryClient with `retry: false` + TooltipProvider).
+- Mock HTTP per test with `server.use(http.get(...))` from `@test/setup`; build response bodies with the api-schema types so mocks can't drift from the API.
 - Query by role/label (`getByRole('button', { name: /simulate successful payment/i })`), interact with `user-event`, never query by class or test-id unless no accessible name exists.
 - Must exist: login lockout countdown & disabled submit; coupon picker shows reasons (expired / used / not applicable); payment simulator action matrix per status (`it.each` over statuses → visible buttons); checkout maps `EMAIL_MISMATCH` under the email field; cart reducer + storage recovery from corrupt JSON.
 
@@ -136,7 +137,7 @@ Scenarios (each independent, own customer where state matters):
 10. **Live update** — two tabs on order detail; pay in tab 1 → tab 2 updates without reload.
 11. **Mobile smoke** — journey 1 on Pixel 7 project (cart drawer from bottom, summary accordion).
 
-As implemented (10 tests, the agreed cap): 1, 2+10 merged (fail → retry while a second tab follows over SSE), 3, 4, 6, 7, 8, 9, 11, plus an **axe WCAG 2.1 AA scan** of login, catalogue, order detail and orders list. Scenario 5 (email retry visibility) is not an E2E test: retries/backoff/DLQ are proven in the worker integration tests, and the order page shows the email state and attempts.
+As implemented (10 tests, the agreed cap): 1, 2+10 merged (fail → retry while a second tab follows over SSE), 3, 4, 6, 7, 8, 9, 11, plus an **axe WCAG 2.1 AA scan** of login, catalogue, order detail and orders list. Scenario 5 (email retry visibility) is not an E2E test: retries and the final failure are proven in the worker integration tests, and the order page shows the email state and attempts.
 
 ## 9. Checklist before finishing a block
 

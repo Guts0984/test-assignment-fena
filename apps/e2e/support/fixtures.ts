@@ -1,71 +1,62 @@
 import {
+  type BrowserContext,
   type BrowserContextOptions,
   type Page,
-  type TestInfo,
   test as base,
 } from '@playwright/test';
 import { authFile, type User } from './users.js';
 
-let ipCounter = 0;
-
-/** A fresh, unique client IP (TEST-NET range) so per-IP limits never couple tests. */
-export const nextIp = (workerIndex: number): string => {
-  ipCounter += 1;
-  return `198.18.${String(workerIndex)}.${String((ipCounter % 250) + 1)}`;
-};
-
-const DEVICE_KEYS = [
-  'baseURL',
-  'viewport',
-  'userAgent',
-  'deviceScaleFactor',
-  'isMobile',
-  'hasTouch',
-] as const;
-
-/** The project's device + baseURL (browser.newContext doesn't apply `use` by itself). */
-const projectContext = (testInfo: TestInfo): BrowserContextOptions =>
-  Object.fromEntries(
-    DEVICE_KEYS.flatMap((k) => {
-      const v = testInfo.project.use[k];
-      return v === undefined ? [] : [[k, v]];
-    }),
-  );
-
 type Fixtures = {
-  /** Opens a page signed in as `user` in its own context (own client IP). */
+  /** Opens a page signed in as `user`, in its own context with its own client IP. */
   as: (user: User, options?: BrowserContextOptions) => Promise<Page>;
-  /** A signed-out page with its own client IP. */
+  /** A signed-out page, in its own context with its own client IP. */
   anonymous: (options?: BrowserContextOptions) => Promise<Page>;
+  /** Shared by `as` and `anonymous`; closes every context it opened after the test. */
+  openPage: (options: BrowserContextOptions) => Promise<Page>;
 };
 
-export const test = base.extend<Fixtures>({
-  as: async ({ browser }, use, testInfo) => {
-    const contexts: Awaited<ReturnType<typeof browser.newContext>>[] = [];
-    await use(async (user, options = {}) => {
+type WorkerFixtures = {
+  /**
+   * A fresh client IP (benchmarking range 198.18.0.0/15) for each browser context, so the
+   * per-IP login limits never couple tests. nginx trusts X-Forwarded-For only in E2E.
+   */
+  nextIp: () => string;
+};
+
+export const test = base.extend<Fixtures, WorkerFixtures>({
+  nextIp: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright fixtures must destructure their deps
+    async ({}, use, workerInfo) => {
+      let issued = 0;
+      await use(() => {
+        issued += 1;
+        return `198.18.${String(workerInfo.workerIndex % 256)}.${String((issued % 250) + 1)}`;
+      });
+    },
+    { scope: 'worker' },
+  ],
+
+  // browser.newContext() ignores the config's `use` (baseURL, device), so it is passed on.
+  openPage: async ({ browser, nextIp }, use, testInfo) => {
+    const contexts: BrowserContext[] = [];
+    await use(async (options) => {
       const context = await browser.newContext({
-        ...projectContext(testInfo),
+        ...testInfo.project.use,
         ...options,
-        storageState: authFile(user),
-        extraHTTPHeaders: { 'X-Forwarded-For': nextIp(testInfo.workerIndex) },
+        extraHTTPHeaders: { 'X-Forwarded-For': nextIp() },
       });
       contexts.push(context);
       return context.newPage();
     });
     await Promise.all(contexts.map((c) => c.close()));
   },
-  anonymous: async ({ browser }, use, testInfo) => {
-    const contexts: Awaited<ReturnType<typeof browser.newContext>>[] = [];
-    await use(async (options = {}) => {
-      const context = await browser.newContext({
-        ...projectContext(testInfo),
-        ...options,
-        extraHTTPHeaders: { 'X-Forwarded-For': nextIp(testInfo.workerIndex) },
-      });
-      contexts.push(context);
-      return context.newPage();
-    });
-    await Promise.all(contexts.map((c) => c.close()));
+
+  as: async ({ openPage }, use) => {
+    await use((user, options = {}) => openPage({ ...options, storageState: authFile(user) }));
+  },
+
+  anonymous: async ({ openPage }, use) => {
+    await use((options = {}) => openPage(options));
   },
 });
 

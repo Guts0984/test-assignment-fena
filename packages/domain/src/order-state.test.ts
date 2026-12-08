@@ -3,7 +3,6 @@ import {
   availableActions,
   canRefund,
   checkPayable,
-  formatOrderNumber,
   isExpired,
   ORDER_EVENTS,
   ORDER_STATUSES,
@@ -150,16 +149,6 @@ describe('availableActions (UI action matrix)', () => {
 
   it('refund has no time window [R-REF-3]', () => {
     expect(canRefund(s('confirmed', 'paid'))).toBe(true);
-  });
-});
-
-describe('formatOrderNumber [R-ORD-2]', () => {
-  it.each([
-    { n: 123, expected: 'FN-000123' },
-    { n: 1, expected: 'FN-000001' },
-    { n: 1234567, expected: 'FN-1234567' },
-  ])('$n → $expected', ({ n, expected }) => {
-    expect(formatOrderNumber(n)).toBe(expected);
   });
 });
 

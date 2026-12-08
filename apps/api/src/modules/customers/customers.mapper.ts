@@ -1,4 +1,4 @@
-import type { CustomerView } from '@fena/contracts';
+import type { CustomerView } from '@fena/api-schema';
 import type { CustomerRow } from './customers.repository.js';
 
 /** Public view of a customer — never includes the password hash. */

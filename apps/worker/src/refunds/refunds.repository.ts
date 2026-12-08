@@ -1,11 +1,7 @@
-import { emailNotifications, type Executor, orders, refunds, type Tx } from '@fena/db';
-import type { OrderState } from '@fena/domain';
+import { type Executor, orders, refunds, type Tx } from '@fena/db';
 import { Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { DatabaseService } from '../infra/database.service.js';
-
-export type RefundRow = typeof refunds.$inferSelect;
-export type OrderRow = typeof orders.$inferSelect;
 
 @Injectable()
 export class RefundsRepository {
@@ -40,49 +36,5 @@ export class RefundsRepository {
       .update(refunds)
       .set({ status: 'succeeded', completedAt: now, lastError: null })
       .where(eq(refunds.id, refundId));
-  }
-
-  /** Conditional UPDATE on the expected state (no-op if already moved on). */
-  async applyTransition(
-    tx: Tx,
-    change: {
-      readonly orderId: string;
-      readonly from: OrderState;
-      readonly to: OrderState;
-      readonly now: Date;
-      readonly refunded: boolean;
-    },
-  ): Promise<boolean> {
-    const rows = await tx
-      .update(orders)
-      .set({
-        ...change.to,
-        updatedAt: change.now,
-        ...(change.refunded ? { refundedAt: change.now } : {}),
-      })
-      .where(
-        and(
-          eq(orders.id, change.orderId),
-          eq(orders.orderStatus, change.from.orderStatus),
-          eq(orders.paymentStatus, change.from.paymentStatus),
-        ),
-      )
-      .returning({ id: orders.id });
-    return rows.length === 1;
-  }
-
-  async queueRefundEmail(tx: Tx, order: OrderRow, now: Date): Promise<string> {
-    const [row] = await tx
-      .insert(emailNotifications)
-      .values({
-        orderId: order.id,
-        type: 'refund_completed',
-        toEmail: order.email,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning({ id: emailNotifications.id });
-    if (row === undefined) throw new Error('email insert returned no row');
-    return row.id;
   }
 }

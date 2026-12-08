@@ -11,8 +11,14 @@ import { FakeClock } from './fake-clock.js';
 /** In-memory SMTP: records what would have been sent. */
 export class FakeMail {
   readonly sent: { messageId: string; to: string; subject: string; text: string }[] = [];
+  /** Number of upcoming sends that fail (deterministic stand-in for EMAIL_FAILURE_RATE). */
+  failNext = 0;
 
   send(mail: { messageId: string; to: string; subject: string; text: string }): Promise<void> {
+    if (this.failNext > 0) {
+      this.failNext -= 1;
+      return Promise.reject(new Error('Simulated transient SMTP failure'));
+    }
     this.sent.push(mail);
     return Promise.resolve();
   }
@@ -23,8 +29,6 @@ export type WorkerTestApp = {
   readonly db: TestDb;
   readonly clock: FakeClock;
   readonly mail: FakeMail;
-  /** Number of upcoming send attempts that fail (deterministic stand-in for EMAIL_FAILURE_RATE). */
-  readonly failures: { failNext: number };
   /** Number of upcoming provider refunds that fail. */
   readonly provider: { failNext: number };
   readonly insertOrder: (input: {
@@ -47,26 +51,15 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
   const { ExpiryProcessor } = await import('../../src/expiry/expiry.processor.js');
   const { OutboxRelayProcessor } = await import('../../src/outbox/outbox-relay.processor.js');
   const { MaintenanceProcessor } = await import('../../src/maintenance/maintenance.processor.js');
-  const { SchedulersService } = await import('../../src/scheduling/schedulers.service.js');
-  const { HeartbeatService } = await import('../../src/heartbeat/heartbeat.service.js');
+  const { SchedulersService } = await import('../../src/schedulers.service.js');
+  const { HeartbeatService } = await import('../../src/health/heartbeat.service.js');
   const { EmailProcessor } = await import('../../src/email/email.processor.js');
   const { MailTransportService } = await import('../../src/email/mail-transport.service.js');
-  const { FailureSimulator } = await import('../../src/email/failure-simulator.service.js');
   const { RefundProcessor } = await import('../../src/refunds/refund.processor.js');
   const { PaymentProviderStub } = await import('../../src/refunds/payment-provider.stub.js');
 
   const clock = new FakeClock();
   const mail = new FakeMail();
-  const failures = {
-    failNext: 0,
-    shouldFail(): boolean {
-      if (this.failNext > 0) {
-        this.failNext -= 1;
-        return true;
-      }
-      return false;
-    },
-  };
   const provider = {
     failNext: 0,
     refund(): Promise<void> {
@@ -94,8 +87,6 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
     .useValue({})
     .overrideProvider(MailTransportService)
     .useValue(mail)
-    .overrideProvider(FailureSimulator)
-    .useValue(failures)
     .overrideProvider(RefundProcessor)
     .useValue({})
     .overrideProvider(PaymentProviderStub)
@@ -108,7 +99,6 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
     db,
     clock,
     mail,
-    failures,
     provider,
     insertOrder: async (input) => {
       const [row] = await db.db

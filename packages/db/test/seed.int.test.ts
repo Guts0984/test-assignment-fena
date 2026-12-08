@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { customers, discountCoupons, products } from '../src/schema/index.js';
 import { seed } from '../src/seed/seed.js';
-import { createTestDb, type TestDb } from '../src/testing/index.js';
+import { createTestDb, type TestDb } from '../src/testing/test-db.js';
 
 const hash = '$argon2id$v=19$m=19456,t=2,p=1$dGVzdHNhbHQ$dGVzdGhhc2g';
 

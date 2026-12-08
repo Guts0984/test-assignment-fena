@@ -1,8 +1,5 @@
-import {
-  CUSTOMER_CHANNEL_PATTERN,
-  type OrderUpdatedEvent,
-  orderUpdatedEventSchema,
-} from '@fena/platform';
+import { type OrderUpdatedEvent, orderUpdatedEventSchema } from '@fena/api-schema';
+import { CUSTOMER_CHANNEL_PATTERN } from '@fena/messaging';
 import {
   Injectable,
   Logger,

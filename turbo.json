@@ -29,9 +29,6 @@
         "NODE_ENV",
         "CI"
       ]
-    },
-    "test:e2e": {
-      "cache": false
     }
   }
 }

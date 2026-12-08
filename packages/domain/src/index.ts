@@ -9,3 +9,4 @@ export * from './errors.js';
 export * from './pricing.js';
 export * from './order-state.js';
 export * from './identity.js';
+export * from './format.js';

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { check, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { nullableTimestamp, uuidV7Pk } from './columns.js';
+import { check, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { timestamptz, uuidV7Pk } from './columns.js';
 import { refundStatus } from './enums.js';
 import { orders } from './orders.js';
 
@@ -17,8 +17,8 @@ export const refunds = pgTable(
     amountMinor: integer('amount_minor').notNull(),
     attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),
-    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
-    completedAt: nullableTimestamp('completed_at'),
+    requestedAt: timestamptz('requested_at').notNull().defaultNow(),
+    completedAt: timestamptz('completed_at'),
   },
   (t) => [
     check('refunds_amount_check', sql`${t.amountMinor} >= 0`),

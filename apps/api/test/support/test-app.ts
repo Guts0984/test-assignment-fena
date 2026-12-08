@@ -8,7 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { Redis } from 'ioredis';
 import request from 'supertest';
-import { ClockService } from '../../src/common/services/clock.service.js';
+import { ClockService } from '../../src/common/clock.service.js';
 import { FakeClock } from './fake-clock.js';
 
 export const INTERNAL_TOKEN = process.env.INTERNAL_API_TOKEN ?? 'test-internal-token';

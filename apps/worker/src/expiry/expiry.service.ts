@@ -30,11 +30,13 @@ export class ExpiryService {
       if (order === null || !isExpired(order.expiresAt, now)) return null;
       const next = transition(order, 'expired');
       if (!next.ok) return null;
-      const changed = await this.orders.markExpired(
-        tx,
-        { id: order.id, from: order, to: next.value },
+      const changed = await this.orders.applyTransition(tx, {
+        id: order.id,
+        from: order,
+        to: next.value,
         now,
-      );
+        stamps: { expiredAt: now },
+      });
       if (!changed) return null;
       await this.orders.releaseStock(tx, order.id);
       await this.orders.incrementAbandoned(tx, order.customerId);

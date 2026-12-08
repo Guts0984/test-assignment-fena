@@ -1,5 +1,10 @@
 {
-  "extends": "@fena/config/tsconfig/nest.json",
-  "compilerOptions": { "rootDir": "." },
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Nest DI: decorators, metadata and constructor parameter properties.
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "erasableSyntaxOnly": false
+  },
   "include": ["src", "test", "*.ts"]
 }

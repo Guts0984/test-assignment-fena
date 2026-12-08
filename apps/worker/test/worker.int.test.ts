@@ -1,5 +1,5 @@
 import { customers, idempotencyKeys, orderEvents, orders, outbox, products } from '@fena/db';
-import { customerChannel, expiryJobId, QUEUES } from '@fena/platform';
+import { customerChannel, expiryJobId, QUEUES } from '@fena/messaging';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';

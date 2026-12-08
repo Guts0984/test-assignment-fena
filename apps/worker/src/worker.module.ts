@@ -4,12 +4,12 @@ import { LoggerModule } from 'nestjs-pino';
 import { type Env, validateEnv } from './config/env.schema.js';
 import { EmailModule } from './email/email.module.js';
 import { ExpiryModule } from './expiry/expiry.module.js';
-import { HeartbeatService } from './heartbeat/heartbeat.service.js';
+import { HeartbeatService } from './health/heartbeat.service.js';
 import { InfraModule } from './infra/infra.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { RefundsModule } from './refunds/refunds.module.js';
-import { SchedulingModule } from './scheduling/scheduling.module.js';
+import { SchedulersService } from './schedulers.service.js';
 
 @Module({
   imports: [
@@ -34,8 +34,7 @@ import { SchedulingModule } from './scheduling/scheduling.module.js';
     EmailModule,
     RefundsModule,
     MaintenanceModule,
-    SchedulingModule,
   ],
-  providers: [HeartbeatService],
+  providers: [HeartbeatService, SchedulersService],
 })
 export class WorkerModule {}

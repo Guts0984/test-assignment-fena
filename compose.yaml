@@ -10,7 +10,7 @@ x-app: &app
   init: false # tini is PID 1 inside the images
   build: &app-build
     context: .
-    dockerfile: Dockerfile
+    dockerfile: infra/docker/app.Dockerfile
 
 services:
   postgres:
@@ -137,6 +137,7 @@ services:
       - pnpm_store:/pnpm/store
     environment:
       CI: ${CI:-}
+      NEXT_TELEMETRY_DISABLED: '1'
 
 volumes:
   pgdata:

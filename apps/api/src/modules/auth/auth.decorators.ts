@@ -1,6 +1,6 @@
 import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
 import type { Request } from 'express';
-import { DomainException } from '../../common/exceptions/domain.exception.js';
+import { ApiException } from '../../common/errors/api.exception.js';
 import type { CustomerRow } from '../customers/customers.repository.js';
 import { normaliseClientIp } from './client-ip.js';
 
@@ -14,7 +14,7 @@ export type AuthedRequest = Request & { customer?: CustomerRow; sessionToken?: s
 export const CurrentCustomer = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): CustomerRow => {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
-    if (req.customer === undefined) throw new DomainException('UNAUTHENTICATED');
+    if (req.customer === undefined) throw new ApiException('UNAUTHENTICATED');
     return req.customer;
   },
 );
@@ -22,7 +22,7 @@ export const CurrentCustomer = createParamDecorator(
 export const CurrentSessionToken = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): string => {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
-    if (req.sessionToken === undefined) throw new DomainException('UNAUTHENTICATED');
+    if (req.sessionToken === undefined) throw new ApiException('UNAUTHENTICATED');
     return req.sessionToken;
   },
 );
@@ -36,7 +36,7 @@ export const ClientIp = createParamDecorator((_: unknown, ctx: ExecutionContext)
   const req = ctx.switchToHttp().getRequest<Request>();
   const ip = normaliseClientIp(req.headers['x-client-ip']);
   if (ip === null) {
-    throw new DomainException('VALIDATION_FAILED', {
+    throw new ApiException('VALIDATION_FAILED', {
       issues: [{ path: 'X-Client-Ip', message: 'A valid client IP header is required' }],
     });
   }

@@ -5,14 +5,12 @@ import {
   HealthIndicatorService,
   type HealthCheckResult,
 } from '@nestjs/terminus';
-import { SkipInternalToken } from '../../common/decorators/skip-internal-token.decorator.js';
 import { Public } from '../../modules/auth/auth.decorators.js';
 import { DatabaseService } from '../database/database.service.js';
 import { RedisService } from '../redis/redis.service.js';
 
-/** Readiness: Postgres + Redis reachable. Exempt from the internal token (compose healthcheck). */
+/** Readiness: Postgres + Redis reachable. Exempt from the internal token (TOKEN_EXEMPT_PATHS; compose healthcheck). */
 @Controller('health')
-@SkipInternalToken()
 @Public()
 export class HealthController {
   constructor(

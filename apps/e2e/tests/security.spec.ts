@@ -10,6 +10,7 @@ test('lockout is per (email, IP): the attacker is locked, the owner on another I
   await attacker.getByLabel('Email').fill(USERS.niamh);
   const password = attacker.getByLabel('Password', { exact: true });
   const signIn = attacker.getByRole('button', { name: 'Sign in' });
+  // 5 = LOGIN_MAX_FAILS_PER_PAIR (.env.example); the 6th attempt hits the lock.
   for (let i = 0; i < 5; i += 1) {
     await password.fill(`wrong-${String(i)}`);
     await signIn.click();

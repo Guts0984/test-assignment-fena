@@ -22,11 +22,16 @@ export const AVAILABILITIES = [
 ] as const;
 export type Availability = (typeof AVAILABILITIES)[number];
 
-export const LOW_STOCK_THRESHOLD = 5;
+const LOW_STOCK_THRESHOLD = 5;
+
+const PRICE_FIELD = {
+  GBP: 'priceGbpMinor',
+  EUR: 'priceEurMinor',
+} as const satisfies Record<Currency, keyof Product>;
 
 /** Ex-VAT unit price in the customer's currency, or null if not sold in it [R-PRICE-2]. */
 export const priceFor = (product: Product, currency: Currency): Minor | null =>
-  currency === 'GBP' ? product.priceGbpMinor : product.priceEurMinor;
+  product[PRICE_FIELD[currency]];
 
 /** Catalogue label [R-STOCK-1] (+ unpriced products [R-PRICE-2]). */
 export const availabilityOf = (product: Product, currency: Currency): Availability => {
@@ -42,6 +47,20 @@ export const canReserve = (product: Product, quantity: number): boolean =>
 
 export const isPurchasable = (availability: Availability): boolean =>
   availability !== 'out_of_stock' && availability !== 'not_sold_in_currency';
+
+/** Units the customer can buy now: null = unbounded (backorder) or not sold. */
+const remainingFor = (product: Product, availability: Availability): number | null => {
+  switch (availability) {
+    case 'available':
+    case 'low_stock':
+      return product.inStock;
+    case 'out_of_stock':
+      return 0;
+    case 'backorder':
+    case 'not_sold_in_currency':
+      return null;
+  }
+};
 
 export type Market = { readonly currency: Currency; readonly deliveryCountry: DeliveryCountry };
 
@@ -68,12 +87,7 @@ export const catalogEntry = (product: Product, market: Market): CatalogEntry => 
         ? null
         : unitPriceMinor + basisPointsOf(unitPriceMinor, vatRateBp(market.deliveryCountry)),
     availability,
-    remaining:
-      availability === 'available' || availability === 'low_stock'
-        ? product.inStock
-        : availability === 'out_of_stock'
-          ? 0
-          : null,
+    remaining: remainingFor(product, availability),
   };
 };
 

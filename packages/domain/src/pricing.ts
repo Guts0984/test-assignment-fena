@@ -1,7 +1,6 @@
 // The only place order totals are computed [CLAUDE.md invariant]. Used by the API
 // (quote + create) and by the web checkout preview.
-import type { Product } from './catalog.js';
-import { priceFor } from './catalog.js';
+import { priceFor, type Product } from './catalog.js';
 import { appliesToCategory, evaluateCoupon, type Coupon, type CouponRejection } from './coupons.js';
 import type { DomainError } from './errors.js';
 import type { CustomerId, ProductId } from './ids.js';
@@ -57,46 +56,31 @@ export type PriceOrderInput = {
 };
 
 /** Duplicate product ids are merged by summing quantities [R-ORD-1]. Order of first appearance kept. */
-export const mergeItems = (items: readonly OrderItemInput[]): readonly OrderItemInput[] =>
-  items.reduce<readonly OrderItemInput[]>(
-    (acc, item) =>
-      acc.some((i) => i.productId === item.productId)
-        ? acc.map((i) =>
-            i.productId === item.productId ? { ...i, quantity: i.quantity + item.quantity } : i,
-          )
-        : [...acc, item],
-    [],
+export const mergeItems = (items: readonly OrderItemInput[]): readonly OrderItemInput[] => {
+  const quantities = items.reduce(
+    (acc, { productId, quantity }) =>
+      new Map(acc).set(productId, (acc.get(productId) ?? 0) + quantity),
+    new Map<ProductId, number>(),
   );
+  return Array.from(quantities, ([productId, quantity]) => ({ productId, quantity }));
+};
+
+const invalidItems = (reason: string): Result<never, DomainError> =>
+  err({ code: 'INVALID_ORDER_ITEMS', details: { reason } });
 
 const validateItems = (
   items: readonly OrderItemInput[],
 ): Result<readonly OrderItemInput[], DomainError> => {
+  const { maxLines, minQuantity, maxQuantity } = ORDER_LIMITS;
   const merged = mergeItems(items);
-  if (merged.length === 0) {
-    return err({
-      code: 'INVALID_ORDER_ITEMS',
-      details: { reason: 'An order needs at least one item' },
-    });
+  if (merged.length === 0) return invalidItems('An order needs at least one item');
+  if (merged.length > maxLines) {
+    return invalidItems(`At most ${maxLines} different products per order`);
   }
-  if (merged.length > ORDER_LIMITS.maxLines) {
-    return err({
-      code: 'INVALID_ORDER_ITEMS',
-      details: { reason: `At most ${ORDER_LIMITS.maxLines} different products per order` },
-    });
-  }
-  const badQuantity = merged.find(
-    (i) =>
-      !Number.isInteger(i.quantity) ||
-      i.quantity < ORDER_LIMITS.minQuantity ||
-      i.quantity > ORDER_LIMITS.maxQuantity,
-  );
-  if (badQuantity !== undefined) {
-    return err({
-      code: 'INVALID_ORDER_ITEMS',
-      details: {
-        reason: `Quantity must be ${ORDER_LIMITS.minQuantity}–${ORDER_LIMITS.maxQuantity} per product`,
-      },
-    });
+  const quantityOk = ({ quantity }: OrderItemInput) =>
+    Number.isInteger(quantity) && quantity >= minQuantity && quantity <= maxQuantity;
+  if (!merged.every(quantityOk)) {
+    return invalidItems(`Quantity must be ${minQuantity}–${maxQuantity} per product`);
   }
   return ok(merged);
 };
@@ -107,6 +91,7 @@ type ResolvedItem = {
   readonly quantity: number;
 };
 
+/** Every item's product, priced in `currency`; unknown or unpriced products are errors. */
 const resolveProducts = (
   items: readonly OrderItemInput[],
   products: readonly Product[],
@@ -114,16 +99,14 @@ const resolveProducts = (
 ): Result<readonly ResolvedItem[], DomainError> => {
   const byId = new Map(products.map((p) => [p.id, p]));
   const missing = items.filter((i) => !byId.has(i.productId)).map((i) => i.productId);
-  if (missing.length > 0)
+  if (missing.length > 0) {
     return err({ code: 'PRODUCT_NOT_FOUND', details: { productIds: missing } });
-
-  const resolved = items.flatMap((i) => {
-    const product = byId.get(i.productId);
-    return product === undefined
-      ? []
-      : [{ product, unitPriceMinor: priceFor(product, currency), quantity: i.quantity }];
-  });
-  const unpriced = resolved.filter((r) => r.unitPriceMinor === null).map((r) => r.product.id);
+  }
+  const priceOf = (id: ProductId): Minor | null => {
+    const product = byId.get(id);
+    return product === undefined ? null : priceFor(product, currency);
+  };
+  const unpriced = items.map((i) => i.productId).filter((id) => priceOf(id) === null);
   if (unpriced.length > 0) {
     return err({
       code: 'PRODUCT_NOT_AVAILABLE_IN_CURRENCY',
@@ -131,20 +114,18 @@ const resolveProducts = (
     });
   }
   return ok(
-    resolved.flatMap((r) =>
-      r.unitPriceMinor === null
+    items.flatMap(({ productId, quantity }) => {
+      const product = byId.get(productId);
+      const unitPriceMinor = priceOf(productId);
+      return product === undefined || unitPriceMinor === null
         ? []
-        : [{ product: r.product, unitPriceMinor: r.unitPriceMinor, quantity: r.quantity }],
-    ),
+        : [{ product, unitPriceMinor, quantity }];
+    }),
   );
 };
 
 /** Per-line maths [R-CALC-2]: discount before VAT, each step rounded half-up. */
-export const priceLine = (
-  item: ResolvedItem,
-  coupon: AppliedCoupon | null,
-  vatBp: number,
-): PricedLine => {
+const priceLine = (item: ResolvedItem, coupon: AppliedCoupon | null, vatBp: number): PricedLine => {
   const netMinor = item.unitPriceMinor * item.quantity;
   const couponApplied = coupon !== null && appliesToCategory(coupon, item.product.category);
   const discountMinor = couponApplied ? percentOf(netMinor, coupon.discountPercentage) : 0;
@@ -184,18 +165,16 @@ const assemble = (
   };
 };
 
-const toApplied = (c: Coupon): AppliedCoupon => ({
-  id: c.id,
-  code: c.code,
-  discountPercentage: c.discountPercentage,
-  category: c.category,
+const toApplied = ({ id, code, discountPercentage, category }: Coupon): AppliedCoupon => ({
+  id,
+  code,
+  discountPercentage,
+  category,
 });
-
-const hasCouponCode = (code: string | undefined): code is string =>
-  code !== undefined && code.trim() !== '';
 
 type Prepared = {
   readonly resolved: readonly ResolvedItem[];
+  /** null when no coupon code was entered. */
   readonly couponResult: Result<Coupon, CouponRejection> | null;
 };
 
@@ -204,14 +183,16 @@ const prepare = (input: PriceOrderInput): Result<Prepared, DomainError> => {
   if (!items.ok) return items;
   const resolved = resolveProducts(items.value, input.products, input.customer.orderCurrency);
   if (!resolved.ok) return resolved;
-  const couponResult = hasCouponCode(input.couponCode)
-    ? evaluateCoupon({
-        requestedCode: input.couponCode,
-        coupon: input.coupon ?? null,
-        customerId: input.customer.id,
-        lineCategories: resolved.value.map((r) => r.product.category),
-      })
-    : null;
+  const code = input.couponCode?.trim() ?? '';
+  const couponResult =
+    code === ''
+      ? null
+      : evaluateCoupon({
+          requestedCode: code,
+          coupon: input.coupon ?? null,
+          customerId: input.customer.id,
+          lineCategories: resolved.value.map((r) => r.product.category),
+        });
   return ok({ resolved: resolved.value, couponResult });
 };
 
@@ -228,7 +209,7 @@ export const priceOrder = (input: PriceOrderInput): Result<PricedOrder, DomainEr
   return ok(assemble(input.customer, resolved, coupon));
 };
 
-export type QuoteCoupon =
+type QuoteCoupon =
   | null
   | ({ readonly status: 'applied' } & Omit<AppliedCoupon, 'id'>)
   | {
@@ -237,38 +218,31 @@ export type QuoteCoupon =
       readonly reason: CouponRejection['code'];
     };
 
-export type Quote = Omit<PricedOrder, 'coupon'> & { readonly coupon: QuoteCoupon };
+export type PricedQuote = Omit<PricedOrder, 'coupon'> & { readonly coupon: QuoteCoupon };
 
 /**
  * Lenient pricing for the checkout preview: a rejected coupon is reported with its
  * reason and the order is priced without it, so the user sees why and what it costs.
  */
-export const quoteOrder = (input: PriceOrderInput): Result<Quote, DomainError> => {
+export const quoteOrder = (input: PriceOrderInput): Result<PricedQuote, DomainError> => {
   const prepared = prepare(input);
   if (!prepared.ok) return prepared;
   const { resolved, couponResult } = prepared.value;
 
-  if (couponResult === null)
+  if (couponResult === null) {
     return ok({ ...assemble(input.customer, resolved, null), coupon: null });
+  }
   if (!couponResult.ok) {
+    const { code, details } = couponResult.error;
     return ok({
       ...assemble(input.customer, resolved, null),
-      coupon: {
-        status: 'rejected',
-        code: couponResult.error.details.couponCode,
-        reason: couponResult.error.code,
-      },
+      coupon: { status: 'rejected', code: details.couponCode, reason: code },
     });
   }
   const applied = toApplied(couponResult.value);
-  const priced = assemble(input.customer, resolved, applied);
+  const { id: _id, ...shown } = applied;
   return ok({
-    ...priced,
-    coupon: {
-      status: 'applied',
-      code: applied.code,
-      discountPercentage: applied.discountPercentage,
-      category: applied.category,
-    },
+    ...assemble(input.customer, resolved, applied),
+    coupon: { status: 'applied', ...shown },
   });
 };

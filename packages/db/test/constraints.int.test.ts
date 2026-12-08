@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { customers, discountCoupons, orders, products } from '../src/schema/index.js';
-import { createTestDb, type TestDb } from '../src/testing/index.js';
+import { createTestDb, type TestDb } from '../src/testing/test-db.js';
 
 /** Postgres error code of a rejected statement (drizzle wraps the pg error as `cause`). */
 const pgCode = async (promise: Promise<unknown>): Promise<string | undefined> => {

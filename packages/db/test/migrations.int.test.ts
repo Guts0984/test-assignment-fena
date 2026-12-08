@@ -1,13 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runMigrations } from '../src/migrator.js';
-import { createEmptyDb, type TestDb } from '../src/testing/index.js';
+import { runMigrations } from '../src/client.js';
+import { createTestDb, type TestDb } from '../src/testing/test-db.js';
 
 describe('migrations', () => {
   let empty: TestDb;
 
   beforeAll(async () => {
-    empty = await createEmptyDb();
+    empty = await createTestDb({ migrated: false });
   });
   afterAll(async () => {
     await empty.drop();

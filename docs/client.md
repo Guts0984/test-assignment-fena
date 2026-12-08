@@ -1,80 +1,74 @@
-# Client — Next.js 16.5 (App Router): UI + BFF, feature-based, shadcn/ui
+# Client — Next.js 16.5 (App Router): UI + BFF, Feature-Sliced Design, shadcn/ui
 
 Next.js is the **Backend-for-Frontend**: the browser never calls the Orders API. Server Components and `/api/*` Route Handlers run on the Next server and call the internal Orders API (`ORDERS_API_URL`).
 
 The PDF says visual design is not a priority, but we want a **pleasant, calm, trustworthy** UI that works perfectly from 360 px to wide desktop. Spend time here: it's what reviewers see first.
 
-## 1. Structure
+## 1. Structure — Feature-Sliced Design
+
+The web app follows [Feature-Sliced Design](https://feature-sliced.design) as described in its
+[Next.js guide](https://feature-sliced.design/docs/guides/tech/with-nextjs): Next's routing folder
+`app/` sits at the project root and only re-exports; `src/` holds nothing but FSD layers. The FSD
+`app`/`pages` layers are named `_app`/`_pages` so they can't clash with Next's routing folders.
 
 ```
 apps/web/
-  proxy.ts                          auth redirects (Next 16 — NOT middleware.ts)
-  next.config.ts                    output: 'standalone', typedRoutes: true, poweredByHeader: false
-  components.json                   shadcn (style new-york, rsc true, baseColor zinc, cssVariables true, iconLibrary lucide)
+  app/                 Next routing only, one line per file:
+                         page.tsx     export { OrderPage as default } from '@/_pages/order'
+                         route.ts     export { GET, POST } from '@/_app/api-routes/orders'
+  proxy.ts             re-exports _app/proxy (Next 16 — NOT middleware.ts) + the static matcher
+  steiger.config.js    FSD linter (run by `pnpm lint`)
   src/
-    app/
-      layout.tsx                    fonts, <Providers>, <Toaster/>
-      (auth)/login/page.tsx
-      (shop)/layout.tsx             AppShell (header + cart drawer)
-      (shop)/page.tsx               catalogue
-      (shop)/products/[id]/page.tsx
-      (shop)/checkout/page.tsx
-      (shop)/orders/page.tsx
-      (shop)/orders/[id]/page.tsx
-      (shop)/orders/[id]/loading.tsx, error.tsx, not-found.tsx
-      globals.css                   tailwind v4 @import, @theme tokens, shadcn vars
-      api/                          BFF Route Handlers (thin: parse → feature server fn → Response)
-        auth/login/route.ts  auth/logout/route.ts  me/route.ts
-        products/route.ts  products/[id]/route.ts  coupons/route.ts
-        orders/route.ts  orders/quote/route.ts  orders/[id]/route.ts
-        orders/[id]/payments/route.ts  orders/[id]/refund/route.ts
-        orders/events/route.ts      (SSE stream proxy, runtime nodejs, dynamic)
-        views/checkout/route.ts  views/order/[id]/route.ts
-    features/
-      auth/        components/{login-form,demo-accounts,user-menu}.tsx  api/{login,logout}.ts (browser)  server/{session,login,get-me}.ts (server-only)  model/  index.ts
-      catalog/     components/{catalog-view,product-card,product-filters,add-to-cart,availability-badge,price-tag}.tsx  api/products.ts  model/{availability,filters}.ts
-      cart/        components/{cart-button,cart-drawer,cart-line,quantity-stepper}.tsx  model/{cart-reducer,cart-storage}.ts  hooks/use-cart.tsx  api/quote.ts (useQuote, shared with checkout)  index.ts
-      checkout/    components/{checkout-form,coupon-picker,order-summary,delivery-card}.tsx  api/{quote,create-order}.ts  hooks/use-quote.ts
-      orders/      components/{orders-table,order-card-mobile,status-badges,expiry-countdown,order-header,order-lines,totals-breakdown,order-timeline}.tsx  api/  model/{status-meta,timeline}.ts
-      payments/    components/{payment-simulator,refund-dialog}.tsx  api/{pay,refund}.ts
-      live/        hooks/use-order-events.ts (EventSource → queryClient.invalidateQueries + toasts)
-      theme/       components/theme-toggle.tsx
+    _app/              app-wide: proxy/ (auth redirects), layouts/ (root + shop shell, providers), boundaries/ (error UIs),
+                       styles/globals.css, api-routes/ (BFF Route Handlers, one file per endpoint)
+    _pages/            one slice per screen: login · catalog · product · checkout · orders · order · not-found
+                       (ui/ incl. skeleton/not-found, api/ for page mutations/queries, model/ for page logic)
+    widgets/           header (nav, live dot, theme, unpaid badge, account menu + sign-out) · cart-drawer
+    features/          add-to-cart (used by the catalogue grid and the product page)
+    entities/          product (card with action slot, price, availability) · cart (state, storage, quote, line, button)
+                       order (status badges, expiry countdown, list/detail queries + keys) · customer (current customer, country labels)
     shared/
-      ui/          shadcn generated components only
-      api/         client.ts (browser → same-origin /api BFF), errors.ts (ApiError)
-      bff/         (server-only) orders-api.ts (fetch to ORDERS_API_URL with internal token, session, client ip, request id; zod-parses responses),
-                   session-cookie.ts, csrf.ts (Origin/Sec-Fetch-Site), route.ts helpers (`handle(fn)`: error → JSON response, 401 → clear cookie), sse-proxy.ts
-      lib/         money.ts (Intl formatters), cn.ts, idempotency.ts, storage.ts (try/catch localStorage)
-      config/      env.ts (zod)
-      components/  app-header, page-header, tone-badge, product-art (used by catalog + cart + orders)
+      api/             index.ts: browser client for /api (apiFetch, ApiError, useIntentMutation)
+                       index.server.ts (server-only): Orders API client, request context, endpoint functions
+      ui/              shadcn components + logo, page header, tone badge, quantity stepper, product art
+      lib/             cn, duration, idempotency, countdown/debounce/media-query hooks
+      config/          server env (zod)
+      routes/          safe `next` redirect target after login
 ```
 
-Rules: see CLAUDE.md "Web rules". ESLint boundaries: `app → features → shared`; feature ↔ feature only via `index.ts`.
+**Rules** (enforced: ESLint `boundaries` per layer + Steiger):
+- A layer imports only layers below it: `_app → _pages → widgets → features → entities → shared`.
+  Slices on the same layer never import each other.
+- Other slices are reached only through a slice's public API: `index.ts`, or `index.server.ts` for
+  server-only exports (`@/entities/customer/index.server`, `@/shared/api/index.server`).
+- Pages first: code used by one page or widget lives in that slice. A feature or entity is extracted
+  only when something is reused (Steiger's `insignificant-slice` rule flags single-use slices).
+- Segments are named by purpose (`ui`, `api`, `model`, `lib`, `config`, `routes`), never `components`/`hooks`.
 
 ## 2. BFF & data fetching
 
 ```
 Browser ──(cookie fena_sid)──▶ Next server
-   │                              ├─ RSC page ──────────────▶ features/*/server/*.ts ─┐
-   │                              └─ /api/* Route Handler ──▶ features/*/server/*.ts ─┤
+   │                              ├─ RSC page (_pages) ─────▶ shared/api endpoints ───┐
+   │                              └─ /api/* (_app/api-routes) ▶ shared/api endpoints ─┤
    │                                                                                 ▼
-   │                                                         shared/bff/orders-api.ts (server-only)
+   │                                                    shared/api/server/orders-api.ts (server-only)
    │                                                                                 │  X-Internal-Token, Authorization: Session,
    │                                                                                 │  X-Client-Ip, X-Request-Id, Idempotency-Key
    └─ never talks to Nest                                                            ▼
                                                                          nginx :8081 → Orders API ×2
 ```
 
-- **Server-only code** (`features/*/server/**`, `shared/bff/**`) starts with `import 'server-only'` (package `server-only@^0.0.1`) so it can never land in a client bundle. ESLint boundaries forbid importing it from `"use client"` files.
-- **Reads on first load**: Server Components call feature server functions **directly** (no HTTP hop to our own route handlers), then hydrate TanStack Query (`HydrationBoundary` + `dehydrate`) for pages that live-update (orders list, order detail, checkout).
-- **Client reads/refetch & mutations**: TanStack Query → `shared/api/client.ts` → same-origin `/api/*` Route Handlers → the same feature server functions. Each mutation sends `Idempotency-Key` (generated once per user intent, kept in a ref until success); the BFF forwards it.
-- **Route Handlers stay thin**: `export const POST = handle(async (req) => { assertSameOrigin(req); const body = schema.parse(await req.json()); return createOrder(ctxFrom(req), body); })`. All BFF routes are dynamic (`cache: 'no-store'`); responses `Cache-Control: no-store`.
-- **View models**: the BFF may aggregate several Orders API calls for one screen (`/api/views/checkout`, `/api/views/order/[id]`) and returns exactly what the screen needs. Money stays in minor units (formatting is a UI concern).
+- **Server-only code** (`shared/api/server/**`, `shared/config`, `entities/customer/api`) starts with `import 'server-only'` (package `server-only@^0.0.1`) so it can never land in a client bundle. It is exported only from `index.server.ts` files, so a client component importing a slice's `index.ts` never pulls it in.
+- **Reads on first load**: Server Components (page slices) call the `shared/api` endpoint functions **directly** (no HTTP hop to our own route handlers), then hydrate TanStack Query (`HydrationBoundary` + `dehydrate`) for pages that live-update (orders list, order detail, checkout).
+- **Client reads/refetch & mutations**: TanStack Query → `shared/api` (`apiFetch`) → same-origin `/api/*` Route Handlers → the same endpoint functions. Each mutation sends `Idempotency-Key` (generated once per user intent, kept in a ref until success); the BFF forwards it.
+- **Route Handlers stay thin**: `export const POST = handle(async (req, ctx) => respond(await quoteOrder(ctx, await readBody(req, ctx, quoteRequestSchema))))`. The helpers (`handle`, `respond`, `readBody`, `readQuery`, `readIdempotencyKey`, `parseOrderId`) live in `shared/api/server/route-handler.ts`; an invalid input throws its error response and `handle` returns it, anything else becomes a generic 500. All BFF routes are dynamic: Next 15+ never caches route handlers unless they opt in with `force-static`, so no `dynamic`/`runtime` exports are needed; responses `Cache-Control: no-store`.
+- **View models**: the BFF may aggregate several Orders API calls for one screen (`checkoutView()` for the checkout page, `/api/views/order/[id]`) and returns exactly what the screen needs. Money stays in minor units (formatting is a UI concern).
 - **Session**: login route handler calls `POST /v1/auth/sessions`, sets `fena_sid` httpOnly cookie from the returned token; logout deletes it. The token is never readable by browser JS. Orders API 401 → BFF clears cookie → client redirects to `/login`.
 - **Client IP**: BFF reads `x-real-ip` (set/overwritten by nginx) and forwards it as `X-Client-Ip` — this is what makes per-(email, IP) lockout work through the BFF.
-- **CSRF**: mutations require same-origin `Origin` (or `Sec-Fetch-Site: same-origin`) + JSON content type; SameSite=Lax cookie.
+- **CSRF**: the proxy rejects non-GET `/api/*` requests without same-origin `Origin` (or `Sec-Fetch-Site: same-origin`); bodies must be JSON; SameSite=Lax cookie.
 - **Live**: `useOrderEvents()` opens `EventSource('/api/orders/events')`; the route handler streams the Orders API SSE through (`ReadableStream`, aborted on `req.signal`), and the client invalidates queries + toasts.
-- **Errors**: BFF returns `{ error: { code, message, details }, requestId }` (Orders API codes passed through; BFF adds `CSRF_REJECTED`, `UPSTREAM_UNAVAILABLE`). Client maps codes to friendly copy (`features/*/model/error-copy.ts`).
+- **Errors**: BFF returns `{ error: { code, message, details }, requestId }` (Orders API codes passed through; BFF adds `CSRF_REJECTED`, `UPSTREAM_UNAVAILABLE`). Client maps codes to friendly copy (e.g. `_pages/checkout/model/error-copy.ts`).
 - `proxy.ts`: if no `fena_sid` cookie and path not `/login` or `/api/auth/login` → redirect `/login?next=<path>` (pages) / 401 JSON (API routes); if cookie and `/login` → redirect `/`. Real validation happens at the Orders API.
 
 ## 3. Design system — "Calm modern commerce"
@@ -176,6 +170,6 @@ shadcn components to add: `button card badge input label form select tabs sheet 
 ## 6. Testing (see testing skill)
 
 - Unit: `cart-reducer`, `availability`, `status-meta`, `timeline` mapping, `money` formatting, `error-copy` exhaustiveness.
-- BFF (Vitest, node env): route handlers called with a `Request`; Orders API mocked with MSW (node). Cover: cookie set/cleared on login/logout, token never in body, headers forwarded (internal token, session, client ip, idempotency key), CSRF rejection, 401 → cookie cleared, API down → 503.
+- BFF (Vitest, node env): route handlers called with a `Request`; Orders API mocked with MSW (node). Cover: cookie set/cleared on login/logout, token never in body, headers forwarded (internal token, session, client ip, idempotency key), 401 → cookie cleared (CSRF is covered by the proxy decision test), API down → 503.
 - Component (Vitest + RTL + MSW): login lockout countdown, coupon picker reasons, payment simulator action matrix, checkout error mapping.
 - E2E (Playwright): see skill.

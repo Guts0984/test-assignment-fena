@@ -1,6 +1,6 @@
 import { Controller, type MessageEvent, Sse } from '@nestjs/common';
 import type { Observable } from 'rxjs';
-import { ClockService } from '../../common/services/clock.service.js';
+import { ClockService } from '../../common/clock.service.js';
 import { CurrentCustomer } from '../auth/auth.decorators.js';
 import type { CustomerRow } from '../customers/customers.repository.js';
 import { LiveService } from './live.service.js';

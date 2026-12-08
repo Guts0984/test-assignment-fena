@@ -7,11 +7,10 @@ import {
   integer,
   pgTable,
   text,
-  timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { citext, createdAt, nullableTimestamp, updatedAt, uuidV7Pk } from './columns.js';
+import { citext, createdAt, timestamptz, updatedAt, uuidV7Pk } from './columns.js';
 import { discountCoupons } from './coupons.js';
 import { customers } from './customers.js';
 import { currency, deliveryCountry, orderStatus, paymentStatus, productCategory } from './enums.js';
@@ -41,10 +40,10 @@ export const orders = pgTable(
     totalMinor: integer('total_minor').notNull(),
     orderStatus: orderStatus('order_status').notNull(),
     paymentStatus: paymentStatus('payment_status').notNull(),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-    paidAt: nullableTimestamp('paid_at'),
-    expiredAt: nullableTimestamp('expired_at'),
-    refundedAt: nullableTimestamp('refunded_at'),
+    expiresAt: timestamptz('expires_at').notNull(),
+    paidAt: timestamptz('paid_at'),
+    expiredAt: timestamptz('expired_at'),
+    refundedAt: timestamptz('refunded_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

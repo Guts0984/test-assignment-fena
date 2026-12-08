@@ -4,7 +4,6 @@ const int = (fallback: number) => z.coerce.number().int().nonnegative().default(
 
 /** Every env var the worker reads, validated once at boot (fail fast). */
 export const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test', 'e2e']).default('production'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.url(),
   DATABASE_POOL_MAX: int(5),
@@ -17,7 +16,7 @@ export const envSchema = z.object({
   SMTP_HOST: z.string().min(1).default('mailpit'),
   SMTP_PORT: int(1025),
   EMAIL_FROM: z.string().min(3).default('Fena Shop <orders@fena.local>'),
-  /** Probability (0–1) of a simulated transient SMTP failure (demo retries / DLQ). */
+  /** Probability (0–1) of a simulated transient SMTP failure (demos retries). */
   EMAIL_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0),
   /** Simulated payment-provider refunds [R-REF-1]: failure probability and latency range. */
   REFUND_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0),

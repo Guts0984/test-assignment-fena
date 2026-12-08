@@ -4,7 +4,7 @@ import {
   type ProductListResponse,
   productIdSchema,
   type ProductView,
-} from '@fena/contracts';
+} from '@fena/api-schema';
 import type { Market } from '@fena/domain';
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { CurrentCustomer } from '../auth/auth.decorators.js';

@@ -107,7 +107,7 @@ Anything else → `INVALID_TRANSITION` / `ORDER_NOT_PAYABLE` / `ORDER_NOT_REFUND
 ## 11. Confirmation & refund emails
 
 - **R-MAIL-1** On `payment_succeeded`, send "Order confirmed" email with: order number, items (name, qty, unit price), subtotal, discount (+ code), VAT (rate), total, delivery country, link to order.
-- **R-MAIL-2** Email failures never change order/payment status. Delivery via outbox → BullMQ `email` queue → 8 attempts, exponential backoff with jitter → dead-letter (`email-dlq`) + `email_notifications.status = failed`; replay script exists.
+- **R-MAIL-2** Email failures never change order/payment status. Delivery via outbox → BullMQ `email` queue → 8 attempts, exponential backoff with jitter → `email_notifications.status = failed`; the job stays in the queue's failed list for 7 days and `pnpm --filter @fena/worker emails:retry` resends them.
 - **R-MAIL-3** At-least-once delivery; dedupe by `email_notifications.id` used as SMTP `Message-ID`, and handler skips if already `sent`.
 - **R-MAIL-4** Email status is visible on the order timeline (queued → sent / retrying (n) / failed).
 - **R-MAIL-5** On `refund_completed`, send "Refund processed" email (same pipeline).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basisPointsOf, formatMoney, percentOf, roundHalfUp, sumMinor } from './money.js';
+import { basisPointsOf, percentOf, roundHalfUp, sumMinor } from './money.js';
 
 describe('roundHalfUp [R-CALC-1]', () => {
   it.each([
@@ -44,15 +44,5 @@ describe('sumMinor', () => {
   it('sums integer amounts and is 0 for none', () => {
     expect(sumMinor([1, 2, 3])).toBe(6);
     expect(sumMinor([])).toBe(0);
-  });
-});
-
-describe('formatMoney [R-CALC-4]', () => {
-  it.each([
-    { amount: 76800, currency: 'GBP' as const, expected: '£768.00' },
-    { amount: 104900, currency: 'EUR' as const, expected: '€1,049.00' },
-    { amount: 5, currency: 'GBP' as const, expected: '£0.05' },
-  ])('formats $amount $currency as $expected', ({ amount, currency, expected }) => {
-    expect(formatMoney(amount, currency)).toBe(expected);
   });
 });

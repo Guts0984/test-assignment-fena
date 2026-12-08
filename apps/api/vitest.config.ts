@@ -1,3 +1,3 @@
-import { unitPreset } from '@fena/config/vitest';
+import { unitConfig } from '../../vitest.shared.js';
 
-export default unitPreset();
+export default unitConfig();

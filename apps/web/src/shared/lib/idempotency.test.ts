@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { keyForIntent, newIdempotencyKey } from './idempotency';
+import { keyForIntent, newIdempotencyKey } from '@/shared/lib/idempotency';
 
 afterEach(() => {
   vi.unstubAllGlobals();

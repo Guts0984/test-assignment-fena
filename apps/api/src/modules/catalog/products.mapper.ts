@@ -1,4 +1,4 @@
-import type { ProductView } from '@fena/contracts';
+import type { ProductView } from '@fena/api-schema';
 import { catalogEntry, type Market, type Product, productId } from '@fena/domain';
 import type { ProductRow } from './products.repository.js';
 

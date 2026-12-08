@@ -1,4 +1,4 @@
-import type { CouponListResponse } from '@fena/contracts';
+import type { CouponListResponse } from '@fena/api-schema';
 import { Controller, Get } from '@nestjs/common';
 import { CurrentCustomer } from '../auth/auth.decorators.js';
 import type { CustomerRow } from '../customers/customers.repository.js';

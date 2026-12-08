@@ -1,9 +1,7 @@
-import { QUEUES, refundJobSchema } from '@fena/platform';
+import { QUEUES, refundJobSchema } from '@fena/messaging';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { type RefundOutcome, RefundService } from './refund.service.js';
-
-export const REFUND_ATTEMPTS = 5;
 
 @Processor(QUEUES.refund, { concurrency: 5 })
 export class RefundProcessor extends WorkerHost {

@@ -2,8 +2,10 @@ import { type Executor, products } from '@fena/db';
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '@fena/db';
-import { escapeLike } from '../../common/pagination/cursor.js';
 import { DatabaseService } from '../../infra/database/database.service.js';
+
+/** Escape LIKE wildcards so user input matches literally. */
+const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
 export type ProductRow = typeof products.$inferSelect;
 

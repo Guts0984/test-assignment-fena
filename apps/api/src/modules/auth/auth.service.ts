@@ -1,6 +1,6 @@
-import type { LoginRequest, SessionResponse } from '@fena/contracts';
+import type { LoginRequest, SessionResponse } from '@fena/api-schema';
 import { Injectable, Logger } from '@nestjs/common';
-import { DomainException } from '../../common/exceptions/domain.exception.js';
+import { ApiException } from '../../common/errors/api.exception.js';
 import { toCustomerView } from '../customers/customers.mapper.js';
 import { CustomersRepository } from '../customers/customers.repository.js';
 import { LockoutService } from './lockout.service.js';
@@ -32,7 +32,7 @@ export class AuthService {
         { event: 'login_locked', email: maskEmail(email), ip },
         'login blocked by lockout',
       );
-      throw new DomainException('TOO_MANY_ATTEMPTS', { retryAfterSeconds: lock.retryAfterSeconds });
+      throw new ApiException('TOO_MANY_ATTEMPTS', { retryAfterSeconds: lock.retryAfterSeconds });
     }
 
     const customer = await this.customers.findByEmail(email);
@@ -43,7 +43,7 @@ export class AuthService {
 
     if (customer === null || !valid) {
       this.logger.warn({ event: 'login_failed', email: maskEmail(email), ip }, 'login failed');
-      throw new DomainException('INVALID_CREDENTIALS');
+      throw new ApiException('INVALID_CREDENTIALS');
     }
 
     await this.lockout.releaseOnSuccess(email, ip);
