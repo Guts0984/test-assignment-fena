@@ -1,5 +1,5 @@
 {
-  "extends": "@fena/config/tsconfig/base.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["dom", "dom.iterable", "es2024"],
     "module": "esnext",
@@ -8,14 +8,13 @@
     "noEmit": true,
     "allowJs": false,
     "incremental": true,
-    "declaration": false,
-    "declarationMap": false,
     "plugins": [{ "name": "next" }],
     "types": ["node", "@testing-library/jest-dom/vitest"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": { "@/*": ["./src/*"], "@test/*": ["./test/*"] }
   },
   "include": [
     "next-env.d.ts",
+    "app",
     "src",
     "test",
     "*.ts",

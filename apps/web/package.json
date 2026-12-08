@@ -8,12 +8,12 @@
     "build": "next build",
     "dev": "next dev --hostname 0.0.0.0 --port 3000",
     "start": "next start --port 3000",
-    "lint": "next typegen && eslint .",
+    "lint": "next typegen && eslint . && steiger ./src",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "@fena/contracts": "workspace:*",
+    "@fena/api-schema": "workspace:*",
     "@fena/domain": "workspace:*",
     "@hookform/resolvers": "^7.0.12",
     "@tailwindcss/postcss": "^4.3.5",
@@ -37,7 +37,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@fena/config": "workspace:*",
+    "@feature-sliced/steiger-plugin": "^0.8.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
@@ -46,8 +46,8 @@
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.0.1",
     "msw": "^3.0.9",
+    "steiger": "^0.10.0",
     "vite": "^8.4.1",
-    "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2"
   }
 }

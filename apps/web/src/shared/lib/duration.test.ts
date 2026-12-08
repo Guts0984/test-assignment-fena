@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration } from './duration';
+import { formatDuration } from '@/shared/lib/duration';
 
 describe('formatDuration', () => {
   it('pluralises and never rounds a short window up to a wrong minute count', () => {
