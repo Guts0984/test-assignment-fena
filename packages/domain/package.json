@@ -21,6 +21,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
     "@fena/config": "workspace:*"
   }
 }

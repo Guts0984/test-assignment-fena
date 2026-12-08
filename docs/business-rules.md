@@ -141,3 +141,5 @@ Append here whenever a gap in the PDF is filled. Format: `A<n> — decision — 
 - A13 — Unpriced products visible but disabled.
 - A14 — VAT rates hard-coded (GB 20%, IE 23%) in one module; prod would use a tax service/table with effective dates.
 - A15 — Next.js acts as BFF; Orders API is internal-only — keeps tokens/secrets server-side and lets the UI get screen-shaped data.
+- A16 — The payment deadline is exclusive: an order is expired at `now >= expires_at` (a payment at exactly `expires_at` loses; matches the SQL guards `expires_at > now()` for pay / `<= now()` for expire).
+- A17 — Coupon rejection precedence: not found/foreign → already used → expired → not applicable (a used coupon reports "used" even if also expired). Quotes report a rejected coupon with its reason and price without it; order creation fails with that code.
