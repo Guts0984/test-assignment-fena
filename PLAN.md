@@ -133,7 +133,7 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 | drizzle-orm | ^0.45.4 | Stable line (1.0 is RC — do not use). |
 | drizzle-kit | ^0.31.11 | Dev only. Known transitive deprecation warning (`@esbuild-kit/esm-loader`) — accepted, document in README. |
 | pg / @types/pg | ^8.23.1 / ^8.23.1 | node-postgres driver. |
-| argon2 | ^0.45.2 | argon2id. |
+| argon2 | ^0.45.2 | argon2id. Native build → listed in `allowBuilds` in `pnpm-workspace.yaml` (pnpm ≥10 blocks dependency build scripts by default; only `argon2` and `esbuild` are allowed). |
 | nodemailer / @types/nodemailer | ^10.6.4 / ^8.0.2 | SMTP to Mailpit. |
 | pino / pino-http / nestjs-pino | ^10.4.0 / ^11.0.0 / ^5.3.2 | Structured JSON logs with requestId. |
 | @swc/core / unplugin-swc | ^1.16.30 / ^2.0.0 | Decorator metadata in Vitest for Nest tests. |
@@ -230,6 +230,7 @@ Each block = one or more conventional commits, then **ship-block** skill (push `
 - Programmatic migrator (`migrate` service) + idempotent seed (upsert by id) with the dataset in `docs/db.md`.
 - `createDb(url)` client factory + exported `Db`/`Tx` types; Nest `DatabaseService` (in each app) wraps it with `transaction()`. Repositories are Nest `@Injectable` classes in the apps.
 - **Tests:** integration — migrations apply on empty DB; seed idempotent (run twice → same counts); constraints (negative price, bad percentage) rejected.
+- Test DBs: `@fena/db/testing` (`prepareTemplateDb` in Vitest globalSetup, `createTestDb()` per file = `CREATE DATABASE … TEMPLATE fena_template`), reused by api/worker integration tests. Turborepo strict env mode → `test:int` declares `passThroughEnv` (DATABASE_URL, REDIS_URL, …). CI `integration` job uses Postgres/Redis service containers.
 
 ### Block 3 — Domain core (pure, TDD)
 - `packages/domain`: `Money` helpers (integer minor units, `roundHalfUp`), `vatRateFor(country)`, `priceFor(product, currency)`, `evaluateCoupon`, `priceOrder` (line-level breakdown), order/payment **state machine** (`transition(state, event) → Result`), `canPay`, `canRefund`, `isExpired(now)`.

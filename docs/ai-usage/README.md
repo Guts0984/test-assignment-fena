@@ -19,3 +19,9 @@ Short, honest notes on how an AI coding agent (Claude Code) was used while build
 **What happened:** the agent appended `**/*.md` to `.prettierignore` from the host and immediately ran `prettier --write .` in the toolbox container. Docker Desktop's file sharing had not yet propagated the change into the VM, so Prettier reformatted the hand-written design docs (table padding, code fences). The agent noticed the tool's "file changed on disk" notice, confirmed the cause with `prettier --file-info`, and — because the repo had no git baseline yet — restored six docs **byte-for-byte** from its own earlier `cat` outputs in the session transcript (sizes matched the originals exactly). For the two docs it had not read in full, it measured that an automatic "un-format" would not be exact and left them formatted (content unchanged), reporting it instead of guessing.
 
 **Takeaway:** make the first commit early (a git baseline makes any bulk rewrite reversible), and treat "a tool touched files I didn't mean to" as an incident: find the cause, restore what can be restored exactly, report what can't.
+
+## 3. Debugging — "no tests" that were really a stripped env var (Block 2)
+
+**What happened:** the DB integration suite passed when run with `pnpm --filter @fena/db test:int` but reported *"no tests"* and failed through `pnpm test:int` (Turborepo). Instead of re-running or loosening the test, the agent compared the two paths, recognised Turborepo 2's **strict env mode** (tasks only see declared env vars, so `DATABASE_URL` never reached Vitest's global setup), and declared `passThroughEnv` for `test:int` only — keeping strict mode (and correct cache keys) for every other task.
+
+**Takeaway:** when the same test behaves differently under two runners, diff the runners' environment before touching the test.
