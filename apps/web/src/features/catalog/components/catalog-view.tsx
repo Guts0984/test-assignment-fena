@@ -1,0 +1,123 @@
+'use client';
+
+import type { ProductListResponse } from '@fena/contracts';
+import { SearchX } from 'lucide-react';
+import { useQueryStates } from 'nuqs';
+import { useDebouncedValue } from '@/shared/hooks/use-debounced-value';
+import { Button } from '@/shared/ui/button';
+import { Skeleton } from '@/shared/ui/skeleton';
+import { type ProductFilters as Filters, useProducts } from '../api/products';
+import { catalogFilterParsers, normaliseSearch } from '../model/filters';
+import { ProductCard } from './product-card';
+import { ProductFilters } from './product-filters';
+
+export const ProductGridSkeleton = ({ count = 8 }: { readonly count?: number }) => (
+  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    {Array.from({ length: count }, (_, i) => (
+      <div key={i} className="bg-card overflow-hidden rounded-2xl border">
+        <Skeleton className="aspect-[4/3] rounded-none" />
+        <div className="grid gap-3 p-4">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-5 w-3/4" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+/** Filters (URL state) + grid + "Load more". */
+export const CatalogView = ({
+  initial,
+}: {
+  readonly initial: { readonly filters: Filters; readonly page: ProductListResponse };
+}) => {
+  const [{ q, category }, setFilters] = useQueryStates(catalogFilterParsers, {
+    history: 'replace',
+  });
+  const search = normaliseSearch(useDebouncedValue(q, 300));
+  const query = useProducts({ search, category: category ?? undefined }, initial);
+  const products = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const filtered = search !== undefined || category !== null;
+
+  const clear = () => {
+    void setFilters({ q: null, category: null });
+  };
+
+  return (
+    <div className="grid gap-6">
+      <ProductFilters
+        search={q}
+        category={category}
+        onSearch={(value) => {
+          void setFilters({ q: value === '' ? null : value });
+        }}
+        onCategory={(value) => {
+          void setFilters({ category: value });
+        }}
+      />
+
+      <div
+        className="text-muted-foreground flex items-center justify-between text-sm"
+        aria-live="polite"
+      >
+        <span>
+          {query.isPending
+            ? 'Loading…'
+            : `${String(products.length)}${query.hasNextPage ? '+' : ''} ${products.length === 1 ? 'product' : 'products'}`}
+        </span>
+        {filtered && (
+          <Button variant="link" size="sm" className="h-auto p-0" onClick={clear}>
+            Clear filters
+          </Button>
+        )}
+      </div>
+
+      {query.isPending ? (
+        <ProductGridSkeleton />
+      ) : query.isError ? (
+        <div role="alert" className="bg-card rounded-2xl border p-8 text-center">
+          <p className="font-medium">We couldn’t load the products.</p>
+          <Button variant="outline" className="mt-4" onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : products.length === 0 ? (
+        <div className="bg-card flex flex-col items-center gap-3 rounded-2xl border px-6 py-16 text-center">
+          <div className="bg-muted grid size-14 place-items-center rounded-full">
+            <SearchX className="text-muted-foreground size-6" aria-hidden />
+          </div>
+          <p className="font-medium">
+            {search === undefined
+              ? 'No products in this category'
+              : `No products match “${search}”`}
+          </p>
+          <Button variant="outline" onClick={clear}>
+            Clear filters
+          </Button>
+        </div>
+      ) : (
+        <div
+          className={`grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${query.isPlaceholderData ? 'opacity-60' : ''}`}
+        >
+          {products.map((p) => (
+            <ProductCard key={p.id} product={p} />
+          ))}
+        </div>
+      )}
+
+      {query.hasNextPage && (
+        <div className="flex justify-center">
+          <Button
+            variant="outline"
+            disabled={query.isFetchingNextPage}
+            onClick={() => void query.fetchNextPage()}
+          >
+            {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};

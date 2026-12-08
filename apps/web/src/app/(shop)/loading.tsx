@@ -1,14 +1,15 @@
+import { ProductGridSkeleton } from '@/features/catalog';
 import { Skeleton } from '@/shared/ui/skeleton';
 
-const Loading = () => (
-  <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading">
-    <Skeleton className="h-9 w-40" />
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {Array.from({ length: 6 }, (_, i) => (
-        <Skeleton key={i} className="h-64 rounded-2xl" />
-      ))}
+const ShopLoading = () => (
+  <div className="grid gap-6 md:gap-8" aria-busy="true">
+    <div className="grid gap-2">
+      <Skeleton className="h-8 w-32" />
+      <Skeleton className="h-4 w-80 max-w-full" />
     </div>
+    <Skeleton className="h-10 w-full max-w-md" />
+    <ProductGridSkeleton />
   </div>
 );
 
-export default Loading;
+export default ShopLoading;

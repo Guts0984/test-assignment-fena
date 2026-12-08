@@ -32,8 +32,8 @@ apps/web/
         views/checkout/route.ts  views/order/[id]/route.ts
     features/
       auth/        components/{login-form,demo-accounts,user-menu}.tsx  api/{login,logout}.ts (browser)  server/{session,login,get-me}.ts (server-only)  model/  index.ts
-      catalog/     components/{product-grid,product-card,product-filters,availability-badge,price-tag,product-art}.tsx  api/  model/availability.ts
-      cart/        components/{cart-button,cart-drawer,cart-line,quantity-stepper}.tsx  model/{cart-reducer,cart-storage}.ts  hooks/use-cart.ts  index.ts
+      catalog/     components/{catalog-view,product-card,product-filters,add-to-cart,availability-badge,price-tag}.tsx  api/products.ts  model/{availability,filters}.ts
+      cart/        components/{cart-button,cart-drawer,cart-line,quantity-stepper}.tsx  model/{cart-reducer,cart-storage}.ts  hooks/use-cart.tsx  api/quote.ts (useQuote, shared with checkout)  index.ts
       checkout/    components/{checkout-form,coupon-picker,order-summary,delivery-card}.tsx  api/{quote,create-order}.ts  hooks/use-quote.ts
       orders/      components/{orders-table,order-card-mobile,status-badges,expiry-countdown,order-header,order-lines,totals-breakdown,order-timeline}.tsx  api/  model/{status-meta,timeline}.ts
       payments/    components/{payment-simulator,refund-dialog}.tsx  api/{pay,refund}.ts
@@ -46,7 +46,7 @@ apps/web/
                    session-cookie.ts, csrf.ts (Origin/Sec-Fetch-Site), route.ts helpers (`handle(fn)`: error → JSON response, 401 → clear cookie), sse-proxy.ts
       lib/         money.ts (Intl formatters), cn.ts, idempotency.ts, storage.ts (try/catch localStorage)
       config/      env.ts (zod)
-      components/  app-shell, empty-state, page-header, section-card, kbd
+      components/  app-header, page-header, tone-badge, product-art (used by catalog + cart + orders)
 ```
 
 Rules: see CLAUDE.md "Web rules". ESLint boundaries: `app → features → shared`; feature ↔ feature only via `index.ts`.
