@@ -157,7 +157,7 @@ flowchart LR
 
 ## 4. Business assumptions
 
-Every gap in the brief is filled with an explicit, logged rule: the full list (A1–A24, with rule ids `R-…`) is in [`docs/business-rules.md`](docs/business-rules.md). The ones that shape behaviour most:
+Every gap in the brief is filled with an explicit, logged rule: the full list (A1–A25, with rule ids `R-…`) is in [`docs/business-rules.md`](docs/business-rules.md). The ones that shape behaviour most:
 
 - **Login.** Customers sign in with a demo password (the brief scopes "my orders"). The checkout email must match the signed-in customer. An unknown email gives `CUSTOMER_NOT_FOUND`, someone else's gives `EMAIL_MISMATCH` (A1, A2).
 - **Country and currency** come from the customer profile; the customer can't choose them. VAT is GB 20% and IE 23% (A3, A14).
@@ -192,6 +192,9 @@ Bugs found by the tests are logged with root cause and regression test in [`docs
 - **The E2E suite needs a freshly seeded stack**, because seed coupons are single-use. CI always starts one; locally, run `down -v` before a second run.
 - **No admin back office.** Inspecting the DLQ and replaying jobs is done with a worker script.
 - **Intermediate email retries** appear on the order's email card and as live events, not as timeline rows (A22).
+- **Email is at-least-once.** If SMTP accepts a message but the database write that marks it sent then fails, the retry sends it again (Mailpit doesn't deduplicate by Message-ID; real providers dedupe with an idempotency key). A notification whose *last* attempt fails before sending (e.g. the database is down) stays `retrying` with no dead-letter entry. Production needs a sweeper for stuck notifications.
+- **Checkout can reveal registered emails** to a signed-in user (`CUSTOMER_NOT_FOUND` vs `EMAIL_MISMATCH`). The brief requires the distinct error; the trade-off is logged as A25.
+- **Compose image and volume names are fixed** (`fena-*:local`, `fena_node_modules`). A second checkout of the repo on the same machine shares them.
 
 ## 7. Production readiness
 
