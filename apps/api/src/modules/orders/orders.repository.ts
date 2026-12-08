@@ -30,9 +30,11 @@ export type OrderBundle = {
   readonly events: readonly OrderEventRow[];
 };
 
+// Columns are written table-qualified on purpose: Drizzle renders `${orders.id}` as a
+// bare "id" inside this subquery, which then resolves to order_items.id (count was 0).
 const itemCount = sql<number>`(
-  select coalesce(sum(${orderItems.quantity}), 0)::int from ${orderItems}
-  where ${orderItems.orderId} = ${orders.id}
+  select coalesce(sum("oi"."quantity"), 0)::int from ${orderItems} as "oi"
+  where "oi"."order_id" = "orders"."id"
 )`;
 
 @Injectable()

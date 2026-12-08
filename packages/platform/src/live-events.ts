@@ -1,13 +1,3 @@
-import { ORDER_STATUSES, PAYMENT_STATUSES } from '@fena/domain';
-import { z } from 'zod';
-
-/** Published on `orders:<customerId>` (Redis pub/sub) and streamed as SSE `order.updated`. */
-export const orderUpdatedEventSchema = z.object({
-  orderId: z.uuid(),
-  orderStatus: z.enum(ORDER_STATUSES),
-  paymentStatus: z.enum(PAYMENT_STATUSES),
-  /** Timeline event that caused the change (e.g. `expired`, `payment_succeeded`). */
-  eventType: z.string(),
-  at: z.iso.datetime({ offset: true }),
-});
-export type OrderUpdatedEvent = z.infer<typeof orderUpdatedEventSchema>;
+// The wire schema lives in @fena/contracts (the browser parses it too); re-exported
+// here for the API and worker, which publish it on `orders:<customerId>`.
+export { type OrderUpdatedEvent, orderUpdatedEventSchema } from '@fena/contracts';

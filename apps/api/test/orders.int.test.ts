@@ -468,6 +468,14 @@ describe('orders: quote, create, read', () => {
       expect(all).toHaveLength(mine.length);
       expect(new Set(all)).toEqual(new Set(mine.map((r) => r.id)));
       expect(all).toEqual([...all].sort().reverse());
+      // The list's item count (SQL subquery) matches the detail's (regression: it was 0).
+      const [first] = orderListResponseSchema.parse(
+        (await liam.get('/v1/orders?limit=1')).body,
+      ).items;
+      if (first === undefined) throw new Error('liam has no orders');
+      const detail = await liam.get(`/v1/orders/${first.id}`);
+      expect(first.itemCount).toBeGreaterThan(0);
+      expect(first.itemCount).toBe(detail.body.itemCount);
     });
 
     it('filters by status tab', async () => {

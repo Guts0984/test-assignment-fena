@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { UserMenu } from '@/features/auth';
 import { currentCustomer } from '@/features/auth/server';
 import { CartButton, CartDrawer, CartProvider } from '@/features/cart';
+import { LiveIndicator } from '@/features/live';
 import { ThemeToggle } from '@/features/theme';
 import { AppHeader } from '@/shared/components/app-header';
 
@@ -13,6 +14,7 @@ const ShopLayout = async ({ children }: { readonly children: ReactNode }) => {
         <AppHeader
           actions={
             <>
+              <LiveIndicator />
               <CartButton />
               <ThemeToggle />
               <UserMenu customer={customer} />

@@ -1,10 +1,11 @@
-import { createOrderRequestSchema, idempotencyKeySchema } from '@fena/contracts';
+import { createOrderRequestSchema, listOrdersQuerySchema } from '@fena/contracts';
 import { createOrder } from '@/features/checkout/server';
+import { listOrders } from '@/features/orders/server';
 import {
   contextFrom,
   csrfRejected,
-  errorResponse,
   handle,
+  idempotencyKeyOr400,
   isSameOrigin,
   readJson,
   respond,
@@ -13,19 +14,19 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+export const GET = handle(async (req) => {
+  const ctx = contextFrom(req);
+  const query = listOrdersQuerySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams));
+  if (!query.success) return validationFailed(ctx);
+  return respond(await listOrders(ctx, query.data));
+});
+
 export const POST = handle(async (req) => {
   const ctx = contextFrom(req);
   if (!isSameOrigin(req)) return csrfRejected(ctx);
-  const key = idempotencyKeySchema.safeParse(req.headers.get('idempotency-key'));
-  if (!key.success) {
-    return errorResponse(
-      400,
-      'IDEMPOTENCY_KEY_REQUIRED',
-      'Idempotency-Key header (UUID) is required',
-      ctx.requestId,
-    );
-  }
+  const idem = idempotencyKeyOr400(req, ctx);
+  if ('response' in idem) return idem.response;
   const body = await readJson(req, createOrderRequestSchema);
   if (body === null) return validationFailed(ctx);
-  return respond(await createOrder(ctx, body, key.data), 201);
+  return respond(await createOrder(ctx, body, idem.key), 201);
 });
