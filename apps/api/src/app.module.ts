@@ -15,6 +15,7 @@ import { HealthModule } from './infra/health/health.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
+import { LiveModule } from './modules/live/live.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { RefundsModule } from './modules/refunds/refunds.module.js';
@@ -74,6 +75,8 @@ const requestId = (req: IncomingMessage, res: ServerResponse): string => {
     AuthModule,
     CatalogModule,
     CouponsModule,
+    // Before OrdersModule: `GET /orders/events` must win over `GET /orders/:id`.
+    LiveModule,
     OrdersModule,
     PaymentsModule,
     RefundsModule,
