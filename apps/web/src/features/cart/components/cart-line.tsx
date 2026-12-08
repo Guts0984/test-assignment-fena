@@ -37,7 +37,7 @@ export const CartLine = ({
         <Button
           variant="ghost"
           size="icon"
-          className="text-muted-foreground hover:text-destructive size-8 shrink-0"
+          className="text-muted-foreground hover:text-destructive-ink size-8 shrink-0"
           aria-label={`Remove ${line.name}`}
           onClick={onRemove}
         >
@@ -57,7 +57,7 @@ export const CartLine = ({
         </p>
       </div>
       {notice !== undefined && (
-        <p role="alert" className="text-destructive mt-2 text-xs">
+        <p role="alert" className="text-destructive-ink mt-2 text-xs">
           {notice}
         </p>
       )}

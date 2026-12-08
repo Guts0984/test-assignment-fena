@@ -75,7 +75,8 @@ docker compose run --rm toolbox pnpm --filter @fena/db db:generate  # new migrat
 docker compose run --rm migrate                             # apply migrations + seed
 docker compose -f compose.test.yaml run --rm test pnpm test       # unit
 docker compose -f compose.test.yaml run --rm test pnpm test:int   # integration (tmpfs PG/Redis)
-docker compose -f compose.yaml -f compose.test.yaml run --rm e2e  # Playwright vs full stack
+docker compose -f compose.yaml -f compose.e2e.yaml up -d --build --wait            # E2E stack (own project, no host ports)
+docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e run --rm e2e     # Playwright (10 journeys)
 docker compose run --rm toolbox pnpm install                # deps live in a Docker volume, not on the host
 docker compose run --rm toolbox pnpm lint
 docker compose run --rm toolbox pnpm typecheck

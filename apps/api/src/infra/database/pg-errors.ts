@@ -21,3 +21,23 @@ export const isUniqueViolation = (error: unknown, constraint: string): boolean =
   const pg = pgErrorOf(error);
   return pg !== null && pg.code === '23505' && pg.constraint === constraint;
 };
+
+/**
+ * Postgres rejected a *value* the client sent (NUL byte 22021, malformed text 22P02,
+ * untranslatable character 22P05): a 400, not a server fault. Schemas reject these
+ * first; this is the safety net.
+ */
+export const isInvalidInputError = (error: unknown): boolean => {
+  const code = pgErrorOf(error)?.code;
+  return code === '22021' || code === '22P02' || code === '22P05';
+};
+
+/** Loggable summary of a driver error: SQLSTATE + message, never the SQL or its params. */
+export const pgErrorSummary = (
+  error: unknown,
+): { readonly pgCode: string; readonly pgMessage: string } | null => {
+  const pg = pgErrorOf(error);
+  if (pg === null || typeof pg.code !== 'string') return null;
+  const message = (pg as { message?: unknown }).message;
+  return { pgCode: pg.code, pgMessage: typeof message === 'string' ? message : '' };
+};

@@ -80,8 +80,10 @@ export const checkoutErrorFor = (
     case 'UPSTREAM_UNAVAILABLE':
       return {
         field: 'form',
+        // Not "not placed": on a timeout the API may already have committed the order.
+        // Retrying re-sends the same idempotency key, so it can never create a second one.
         message:
-          'The shop is temporarily unavailable. Your order was not placed — please try again.',
+          'We couldn’t confirm your order — the shop didn’t answer in time. Try again: if it already went through, you won’t get a duplicate.',
         lines: NONE,
       };
     case 'RATE_LIMITED':

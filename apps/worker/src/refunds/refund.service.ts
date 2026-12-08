@@ -39,7 +39,14 @@ export class RefundService {
 
     await this.refunds.countAttempt(refundId);
     try {
-      await this.provider.refund(order.id, refund.amountMinor);
+      // Same key on every retry of this request: if a previous attempt reached the
+      // provider but we crashed before committing, the provider must not refund twice.
+      // A re-request after a final failure (A23) has a new requestedAt → a new key.
+      await this.provider.refund({
+        orderId: order.id,
+        amountMinor: refund.amountMinor,
+        idempotencyKey: `refund-${refundId}-${String(refund.requestedAt.getTime())}`,
+      });
     } catch (error) {
       await this.recordFailure(refundId, order, error, opts.finalAttempt);
       throw error;

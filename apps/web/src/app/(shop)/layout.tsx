@@ -3,6 +3,7 @@ import { UserMenu } from '@/features/auth';
 import { currentCustomer } from '@/features/auth/server';
 import { CartButton, CartDrawer, CartProvider } from '@/features/cart';
 import { LiveIndicator } from '@/features/live';
+import { UnpaidBadge } from '@/features/orders';
 import { ThemeToggle } from '@/features/theme';
 import { AppHeader } from '@/shared/components/app-header';
 
@@ -12,6 +13,7 @@ const ShopLayout = async ({ children }: { readonly children: ReactNode }) => {
     <CartProvider customerId={customer.id} currency={customer.orderCurrency}>
       <div className="flex min-h-dvh flex-col">
         <AppHeader
+          ordersBadge={<UnpaidBadge />}
           actions={
             <>
               <LiveIndicator />

@@ -87,7 +87,7 @@ Tokens in `globals.css` via `@theme inline` + shadcn CSS variables (OKLCH).
 | card             | white                                     | `oklch(0.205 0 0)`    | surfaces                              |
 | foreground       | zinc-950                                  | zinc-50               | text                                  |
 | muted-foreground | zinc-500                                  | zinc-400              | secondary text                        |
-| primary          | **warm terracotta** `oklch(0.62 0.14 45)` | `oklch(0.70 0.13 45)` | primary CTA, focus ring, active tab   |
+| primary          | **warm terracotta** `oklch(0.55 0.14 45)` (AA 5.1:1 on white) | `oklch(0.70 0.13 45)` | primary CTA, focus ring, active tab   |
 | success          | emerald `oklch(0.65 0.15 160)`            |                       | paid, sent                            |
 | warning          | amber `oklch(0.78 0.15 80)`               |                       | awaiting payment, low stock, retrying |
 | destructive      | rose `oklch(0.60 0.20 20)`                |                       | failed, expired, out of stock         |

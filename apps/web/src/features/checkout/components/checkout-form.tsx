@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { CartLineItem, cartItems, stockNotice, useCart, useQuote } from '@/features/cart';
 import { isApiError } from '@/shared/api/client';
+import { formatDuration } from '@/shared/lib/duration';
 import { type IntentKey, keyForIntent } from '@/shared/lib/idempotency';
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert';
 import { Button } from '@/shared/ui/button';
@@ -27,11 +28,11 @@ const emailSchema = z.email();
 export const CheckoutForm = ({
   customer,
   coupons,
-  paymentWindowMinutes,
+  paymentWindowSeconds,
 }: {
   readonly customer: CustomerView;
   readonly coupons: readonly CouponView[];
-  readonly paymentWindowMinutes: number;
+  readonly paymentWindowSeconds: number;
 }) => {
   const router = useRouter();
   const cart = useCart();
@@ -84,7 +85,7 @@ export const CheckoutForm = ({
           setIntent(null);
           cart.clear();
           toast.success(`Order ${order.number} created`, {
-            description: `You have ${String(paymentWindowMinutes)} minutes to pay.`,
+            description: `You have ${formatDuration(paymentWindowSeconds)} to pay.`,
           });
           router.push(`/orders/${order.id}`);
         },
@@ -139,7 +140,7 @@ export const CheckoutForm = ({
       <div className="grid gap-6">
         {error?.field === 'form' && (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>Order not placed</AlertTitle>
+            <AlertTitle>We couldn’t complete your order</AlertTitle>
             <AlertDescription>{error.message}</AlertDescription>
           </Alert>
         )}
@@ -165,7 +166,7 @@ export const CheckoutForm = ({
               role={error?.field === 'email' ? 'alert' : undefined}
               className={
                 error?.field === 'email'
-                  ? 'text-destructive text-sm'
+                  ? 'text-destructive-ink text-sm'
                   : 'text-muted-foreground text-xs'
               }
             >
@@ -193,7 +194,7 @@ export const CheckoutForm = ({
           invalid={error?.field === 'items' || hasStockWarnings}
         >
           {error?.field === 'items' && (
-            <p role="alert" className="text-destructive mb-2 text-sm">
+            <p role="alert" className="text-destructive-ink mb-2 text-sm">
               {error.message}
             </p>
           )}
@@ -231,10 +232,10 @@ export const CheckoutForm = ({
           </Button>
           <p className="text-muted-foreground flex items-center justify-center gap-1.5 text-xs">
             <Timer className="size-3.5" aria-hidden />
-            You’ll have {paymentWindowMinutes} minutes to pay.
+            You’ll have {formatDuration(paymentWindowSeconds)} to pay.
           </p>
           {quote.isError && (
-            <p className="text-destructive text-center text-xs">
+            <p className="text-destructive-ink text-center text-xs">
               Live totals are unavailable — the order is still priced on the server.
             </p>
           )}

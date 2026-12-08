@@ -4,7 +4,8 @@ import { isIP } from 'node:net';
 /** What every BFF → Orders API call carries (docs/client.md §2). */
 export type BffContext = {
   readonly sessionToken: string | null;
-  readonly clientIp: string;
+  /** null when nginx didn't supply one: the API then refuses the request (no shared bucket). */
+  readonly clientIp: string | null;
   readonly requestId: string;
 };
 
@@ -12,11 +13,12 @@ export const SESSION_COOKIE = 'fena_sid';
 
 /**
  * Client IP = `X-Real-IP`, which nginx always overwrites (never trust the browser's
- * X-Forwarded-For). Without nginx (local `next dev`) fall back to loopback.
+ * X-Forwarded-For). Missing or invalid → null, never a made-up shared address: a
+ * fallback like 127.0.0.1 would put every such caller into one lockout bucket.
  */
-export const clientIpFrom = (headers: Headers): string => {
+export const clientIpFrom = (headers: Headers): string | null => {
   const real = headers.get('x-real-ip')?.trim() ?? '';
-  return isIP(real) === 0 ? '127.0.0.1' : real;
+  return isIP(real) === 0 ? null : real;
 };
 
 const REQUEST_ID = /^[\w.-]{1,128}$/;

@@ -8,6 +8,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { isInvalidInputError, pgErrorSummary } from '../../infra/database/pg-errors.js';
 import { DomainException } from '../exceptions/domain.exception.js';
 import { ERROR_HTTP_STATUS } from '../errors/error-http-map.js';
 
@@ -48,9 +49,14 @@ export class DomainExceptionFilter implements ExceptionFilter {
     const retryAfter = retryAfterOf(exception);
     if (retryAfter !== undefined) res.setHeader('Retry-After', String(retryAfter));
     if (status >= 500) {
+      // Database errors: log SQLSTATE + message only — the driver error carries the SQL
+      // text and bound parameters (customer data), which must not reach the logs.
+      const pg = pgErrorSummary(exception);
       this.logger.error(
-        { err: exception, requestId, path: req.originalUrl },
-        exception instanceof Error ? exception.message : 'Unhandled error',
+        pg === null
+          ? { err: exception, requestId, path: req.originalUrl }
+          : { ...pg, requestId, path: req.originalUrl },
+        pg === null && exception instanceof Error ? exception.message : 'Database error',
       );
     }
     res.status(status).json({ ...body, ...(requestId === undefined ? {} : { requestId }) });
@@ -73,6 +79,12 @@ export class DomainExceptionFilter implements ExceptionFilter {
       const status = exception.getStatus();
       const code = codeForHttpStatus(status);
       return { status, body: { error: { code, message: ERROR_MESSAGES[code] } } };
+    }
+    if (isInvalidInputError(exception)) {
+      return {
+        status: 400,
+        body: { error: { code: 'VALIDATION_FAILED', message: ERROR_MESSAGES.VALIDATION_FAILED } },
+      };
     }
     return {
       status: 500,

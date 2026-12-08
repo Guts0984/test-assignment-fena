@@ -2,6 +2,7 @@
 
 import { type OrderDetail, PAYMENT_FAILURE_REASONS } from '@fena/contracts';
 import { CheckCircle2, CreditCard, Loader2, XCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { isApiError } from '@/shared/api/client';
@@ -22,6 +23,9 @@ export const FAILURE_LABEL: Readonly<Record<FailureReason, string>> = {
 const PAY_ERROR: Partial<Record<string, string>> = {
   ORDER_EXPIRED: 'This order expired before the payment went through.',
   ORDER_NOT_PAYABLE: 'This order can no longer be paid.',
+  // R-CPN-5: paying again can't succeed — the coupon is gone; guide to a fresh order.
+  COUPON_ALREADY_USED:
+    'This order’s coupon was just used on another order, so it can’t be paid. Place a new order without the coupon — this one will expire on its own.',
 };
 
 /** Sandbox: the customer chooses the payment outcome [R-PAY-1]. */
@@ -51,7 +55,7 @@ export const PaymentSimulator = ({
       aria-labelledby="pay-title"
     >
       <div className="flex items-center gap-2">
-        <CreditCard className="text-primary size-5" aria-hidden />
+        <CreditCard className="text-primary-ink size-5" aria-hidden />
         <h2 id="pay-title" className="text-lg font-medium">
           Pay for this order
         </h2>
@@ -69,7 +73,14 @@ export const PaymentSimulator = ({
       )}
       {error !== null && (
         <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>
+            {error}
+            {isApiError(pay.error) && pay.error.code === 'COUPON_ALREADY_USED' && (
+              <Link href="/" className="mt-1 block font-medium underline underline-offset-4">
+                Back to the shop
+              </Link>
+            )}
+          </AlertDescription>
         </Alert>
       )}
 
@@ -114,7 +125,7 @@ export const PaymentSimulator = ({
           </Select>
           <Button
             variant="outline"
-            className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive h-10"
+            className="border-destructive/40 text-destructive-ink hover:bg-destructive/10 hover:text-destructive-ink h-10"
             disabled={pay.isPending}
             onClick={() => {
               pay.mutate({ outcome: 'failure', failureReason: reason });

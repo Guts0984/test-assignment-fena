@@ -79,7 +79,7 @@ export const CouponPicker = ({
       </RadioGroup>
     )}
     {error !== null && (
-      <p role="alert" className="text-destructive mt-3 text-sm">
+      <p role="alert" className="text-destructive-ink mt-3 text-sm">
         {error}
       </p>
     )}

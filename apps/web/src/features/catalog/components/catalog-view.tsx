@@ -6,8 +6,9 @@ import { useQueryStates } from 'nuqs';
 import { useDebouncedValue } from '@/shared/hooks/use-debounced-value';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { Tabs, TabsContent } from '@/shared/ui/tabs';
 import { type ProductFilters as Filters, useProducts } from '../api/products';
-import { catalogFilterParsers, normaliseSearch } from '../model/filters';
+import { CATEGORY_TABS, catalogFilterParsers, normaliseSearch } from '../model/filters';
 import { ProductCard } from './product-card';
 import { ProductFilters } from './product-filters';
 
@@ -46,78 +47,83 @@ export const CatalogView = ({
   };
 
   return (
-    <div className="grid gap-6">
+    <Tabs
+      value={category ?? 'all'}
+      onValueChange={(v) => {
+        const tab = CATEGORY_TABS.find((t) => t.value === v);
+        void setFilters({ category: tab === undefined || tab.value === 'all' ? null : tab.value });
+      }}
+      className="grid gap-6"
+    >
       <ProductFilters
         search={q}
-        category={category}
         onSearch={(value) => {
           void setFilters({ q: value === '' ? null : value });
         }}
-        onCategory={(value) => {
-          void setFilters({ category: value });
-        }}
       />
-
-      <div
-        className="text-muted-foreground flex items-center justify-between text-sm"
-        aria-live="polite"
-      >
-        <span>
-          {query.isPending
-            ? 'Loading…'
-            : `${String(products.length)}${query.hasNextPage ? '+' : ''} ${products.length === 1 ? 'product' : 'products'}`}
-        </span>
-        {filtered && (
-          <Button variant="link" size="sm" className="h-auto p-0" onClick={clear}>
-            Clear filters
-          </Button>
-        )}
-      </div>
-
-      {query.isPending ? (
-        <ProductGridSkeleton />
-      ) : query.isError ? (
-        <div role="alert" className="bg-card rounded-2xl border p-8 text-center">
-          <p className="font-medium">We couldn’t load the products.</p>
-          <Button variant="outline" className="mt-4" onClick={() => void query.refetch()}>
-            Try again
-          </Button>
-        </div>
-      ) : products.length === 0 ? (
-        <div className="bg-card flex flex-col items-center gap-3 rounded-2xl border px-6 py-16 text-center">
-          <div className="bg-muted grid size-14 place-items-center rounded-full">
-            <SearchX className="text-muted-foreground size-6" aria-hidden />
-          </div>
-          <p className="font-medium">
-            {search === undefined
-              ? 'No products in this category'
-              : `No products match “${search}”`}
-          </p>
-          <Button variant="outline" onClick={clear}>
-            Clear filters
-          </Button>
-        </div>
-      ) : (
+      {/* One panel for the active tab: the tab's aria-controls points at real content. */}
+      <TabsContent value={category ?? 'all'} className="grid gap-6">
         <div
-          className={`grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${query.isPlaceholderData ? 'opacity-60' : ''}`}
+          className="text-muted-foreground flex items-center justify-between text-sm"
+          aria-live="polite"
         >
-          {products.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
+          <span>
+            {query.isPending
+              ? 'Loading…'
+              : `${String(products.length)}${query.hasNextPage ? '+' : ''} ${products.length === 1 ? 'product' : 'products'}`}
+          </span>
+          {filtered && (
+            <Button variant="link" size="sm" className="h-auto p-0" onClick={clear}>
+              Clear filters
+            </Button>
+          )}
         </div>
-      )}
 
-      {query.hasNextPage && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            disabled={query.isFetchingNextPage}
-            onClick={() => void query.fetchNextPage()}
+        {query.isPending ? (
+          <ProductGridSkeleton />
+        ) : query.isError ? (
+          <div role="alert" className="bg-card rounded-2xl border p-8 text-center">
+            <p className="font-medium">We couldn’t load the products.</p>
+            <Button variant="outline" className="mt-4" onClick={() => void query.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : products.length === 0 ? (
+          <div className="bg-card flex flex-col items-center gap-3 rounded-2xl border px-6 py-16 text-center">
+            <div className="bg-muted grid size-14 place-items-center rounded-full">
+              <SearchX className="text-muted-foreground size-6" aria-hidden />
+            </div>
+            <p className="font-medium">
+              {search === undefined
+                ? 'No products in this category'
+                : `No products match “${search}”`}
+            </p>
+            <Button variant="outline" onClick={clear}>
+              Clear filters
+            </Button>
+          </div>
+        ) : (
+          <div
+            className={`grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${query.isPlaceholderData ? 'opacity-60' : ''}`}
           >
-            {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </Button>
-        </div>
-      )}
-    </div>
+            {products.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        )}
+
+        {query.hasNextPage && (
+          <div className="flex justify-center">
+            <Button
+              variant="outline"
+              disabled={query.isFetchingNextPage}
+              onClick={() => void query.fetchNextPage()}
+            >
+              {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
+            </Button>
+          </div>
+        )}
+      </TabsContent>
+    </Tabs>
   );
 };

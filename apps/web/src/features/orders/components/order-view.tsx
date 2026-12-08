@@ -150,7 +150,7 @@ export const OrderView = ({
                 </dd>
               </div>
               {order.discountMinor > 0 && (
-                <div className="text-success flex justify-between">
+                <div className="text-success-ink flex justify-between">
                   <dt>Discount{order.coupon !== null && ` (${order.coupon.code})`}</dt>
                   <dd className="font-mono tabular-nums">
                     −{formatMoney(order.discountMinor, order.currency)}
@@ -163,8 +163,7 @@ export const OrderView = ({
                   {formatMoney(order.vatMinor, order.currency)}
                 </dd>
               </div>
-              <Separator className="my-1" />
-              <div className="flex items-baseline justify-between">
+              <div className="mt-1 flex items-baseline justify-between border-t pt-3">
                 <dt className="font-medium">Total</dt>
                 <dd className="font-mono text-xl font-semibold tabular-nums">
                   {formatMoney(order.totalMinor, order.currency)}
@@ -186,7 +185,7 @@ export const OrderView = ({
               role="status"
             >
               <Loader2
-                className="text-info mt-0.5 size-5 animate-spin motion-reduce:animate-none"
+                className="text-info-ink mt-0.5 size-5 animate-spin motion-reduce:animate-none"
                 aria-hidden
               />
               <div>
@@ -223,7 +222,7 @@ export const OrderView = ({
                   href={mailpitUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-primary text-xs underline-offset-4 hover:underline"
+                  className="text-primary-ink text-xs underline-offset-4 hover:underline"
                 >
                   Open Mailpit (demo inbox)
                 </a>

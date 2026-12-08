@@ -1,6 +1,7 @@
 import { AVAILABILITIES, CURRENCIES, PRODUCT_CATEGORIES } from '@fena/domain';
 import { z } from 'zod';
 import { pageSchema, paginationQuerySchema } from './pagination.js';
+import { inputText } from './text.js';
 
 export const productCategorySchema = z.enum(PRODUCT_CATEGORIES).nullable();
 
@@ -8,13 +9,13 @@ export const productCategorySchema = z.enum(PRODUCT_CATEGORIES).nullable();
 export const CATEGORY_FILTERS = [...PRODUCT_CATEGORIES, 'none'] as const;
 
 export const listProductsQuerySchema = paginationQuerySchema.extend({
-  search: z.string().trim().max(100).optional(),
+  search: inputText().trim().max(100).optional(),
   category: z.enum(CATEGORY_FILTERS).optional(),
 });
 export type ListProductsQuery = z.infer<typeof listProductsQuerySchema>;
 
 /** Product ids are existing data (`prd_*`); anything else is simply not found. */
-export const productIdSchema = z.string().min(1).max(100);
+export const productIdSchema = inputText().min(1).max(100);
 
 export const productViewSchema = z.object({
   id: z.string(),

@@ -1,9 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
+import { toast } from 'sonner';
 import { afterEach, vi } from 'vitest';
 
 // No vitest globals → Testing Library can't register its own auto-cleanup.
+// Toasts are dismissed too, so sonner has no timers left that could fire after the
+// jsdom environment is torn down ("window is not defined" after a green run).
 afterEach(() => {
+  toast.dismiss();
   cleanup();
 });
 

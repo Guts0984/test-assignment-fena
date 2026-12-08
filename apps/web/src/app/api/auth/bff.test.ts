@@ -97,6 +97,27 @@ describe('BFF auth routes', () => {
     );
   });
 
+  it('never invents a shared client IP when nginx sent none (audit M5)', async () => {
+    server.use(
+      http.post(`${API}/auth/sessions`, ({ request: r }) => {
+        seen.headers = r.headers;
+        return HttpResponse.json(
+          { error: { code: 'VALIDATION_FAILED', message: 'Client IP required' }, requestId: 'r' },
+          { status: 400 },
+        );
+      }),
+    );
+    const res = await loginPost(
+      request('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'alice@example.com', password: 'x' },
+        headers: { 'x-real-ip': '' },
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(seen.headers?.has('x-client-ip')).toBe(false);
+  });
+
   it('rejects a cross-site mutation (CSRF) without calling the API', async () => {
     const res = await loginPost(
       request('/api/auth/login', {

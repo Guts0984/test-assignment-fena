@@ -24,12 +24,13 @@ Rule of thumb: business rule → unit; HTTP contract, SQL, concurrency, queues �
 ```bash
 docker compose -f compose.test.yaml run --rm test pnpm test          # unit + component (all workspaces)
 docker compose -f compose.test.yaml run --rm test pnpm test:int      # integration
-docker compose -f compose.yaml -f compose.test.yaml up -d --build --wait && \
-docker compose -f compose.yaml -f compose.test.yaml run --rm e2e     # Playwright (e2e image installs browsers matching the lockfile)
+docker compose -f compose.yaml -f compose.e2e.yaml up -d --build --wait && \
+docker compose -f compose.yaml -f compose.e2e.yaml --profile e2e run --rm e2e   # Playwright (image installs browsers matching the lockfile)
+docker compose -f compose.yaml -f compose.e2e.yaml down -v                      # reset (fresh seed next run)
 docker compose run --rm toolbox pnpm --filter @fena/domain test --watch   # fast TDD loop (still in Docker)
 ```
 
-`compose.test.yaml` sets `PAYMENT_TTL_SECONDS=8`, `EMAIL_FAILURE_RATE=0`, `NODE_ENV=e2e` (enables test hooks).
+`compose.test.yaml` sets `PAYMENT_TTL_SECONDS=8`, `EMAIL_FAILURE_RATE=0` for integration tests. `compose.e2e.yaml` is its own Compose project (`fena-e2e`, own volumes, no published ports — runs beside the dev stack) with `PAYMENT_TTL_SECONDS=30` (enough for a UI journey on a cold, slow CI runner), `EMAIL_FAILURE_RATE=0`, `APP_ORIGIN=http://nginx`, and mounts `infra/nginx/trusted-proxy.e2e.conf` so each browser context can present its own client IP via `X-Forwarded-For`.
 
 ## 3. Rules for every test
 
@@ -117,7 +118,7 @@ Worker tests: `Test.createTestingModule({ imports: [WorkerModule] })` with a uni
 
 ## 8. E2E (Playwright) — apps/e2e
 
-Config: `baseURL: http://nginx:80` (the e2e runner is a container on the compose network); `trace: 'retain-on-failure'`, `screenshot: 'only-on-failure'`, `retries: process.env.CI ? 1 : 0`, projects: `chromium-desktop` (1280×800) and `mobile` (Pixel 7) for the core journey. Auth via `storageState` per seeded user created in `global-setup.ts` through the real login form once.
+Suite = **10 journeys** (lean by design; see `apps/e2e/tests`). Every test context gets a unique `X-Forwarded-For` IP (`support/fixtures.ts`) so per-IP limits never couple tests. Config: `baseURL: http://nginx:80` (the e2e runner is a container on the compose network); `trace: 'retain-on-failure'`, `screenshot: 'only-on-failure'`, `retries: process.env.CI ? 1 : 0`, projects: `chromium-desktop` (1280×800) and `mobile` (Pixel 7) for the core journey. Auth via `storageState` per seeded user created in `global-setup.ts` through the real login form once.
 
 Helpers (`apps/e2e/support/`): `mailpit.ts` (`GET /api/v1/search?query=to:"…"`, `DELETE /api/v1/messages` in `beforeEach`), `api.ts` (reset/seed via `docker compose run migrate` env `SEED_RESET=true` in global setup), page objects only for checkout and order detail (keep them thin).
 
@@ -135,6 +136,8 @@ Scenarios (each independent, own customer where state matters):
 10. **Live update** — two tabs on order detail; pay in tab 1 → tab 2 updates without reload.
 11. **Mobile smoke** — journey 1 on Pixel 7 project (cart drawer from bottom, summary accordion).
 
+As implemented (10 tests, the agreed cap): 1, 2+10 merged (fail → retry while a second tab follows over SSE), 3, 4, 6, 7, 8, 9, 11, plus an **axe WCAG 2.1 AA scan** of login, catalogue, order detail and orders list. Scenario 5 (email retry visibility) is not an E2E test: retries/backoff/DLQ are proven in the worker integration tests, and the order page shows the email state and attempts.
+
 ## 9. Checklist before finishing a block
 
 - [ ] New rule → unit test with rule id.
@@ -142,4 +145,4 @@ Scenarios (each independent, own customer where state matters):
 - [ ] Anything concurrent or async → race/idempotency test.
 - [ ] New screen/state → component test for the decision logic; journey covered in E2E list (add if missing).
 - [ ] No `.only`, no `skip` without linked TODO in PLAN.md, no sleeps, no real time.
-- [ ] Tests pass twice in a row (`--repeat-each=2` for new Playwright specs; `vitest --sequence.shuffle` for new suites).
+- [ ] Tests pass twice in a row (`vitest --sequence.shuffle` for new suites). E2E consumes single-use seed data (e.g. FURN20), so "twice" means two full runs each on a fresh stack (`down -v` → `up` → run), not `--repeat-each`.

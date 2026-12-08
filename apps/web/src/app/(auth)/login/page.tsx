@@ -15,7 +15,7 @@ const LoginPage = async ({ searchParams }: PageProps<'/login'>) => {
   const { next } = await searchParams;
   return (
     <main className="grid min-h-dvh md:grid-cols-2">
-      <section className="from-primary relative hidden flex-col justify-between bg-gradient-to-br to-amber-200 p-10 text-white md:flex dark:to-amber-900">
+      <section className="from-primary relative hidden flex-col justify-between bg-gradient-to-br to-orange-800 p-10 text-white md:flex dark:to-orange-950">
         <div className="[&_a]:text-white">
           <Logo />
         </div>

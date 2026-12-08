@@ -96,7 +96,7 @@ const renderCheckout = () =>
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
         <CartProvider customerId="cus_alice" currency="GBP">
-          <CheckoutForm customer={customer} coupons={coupons} paymentWindowMinutes={10} />
+          <CheckoutForm customer={customer} coupons={coupons} paymentWindowSeconds={600} />
         </CartProvider>
       </TooltipProvider>
     </QueryClientProvider>,
