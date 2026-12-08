@@ -5,6 +5,11 @@ packages:
 # Caret ranges by default (PLAN.md §3); never save exact versions.
 savePrefix: '^'
 engineStrict: true
+
+# pnpm >=10 blocks dependency build scripts by default; allow only what needs them.
+allowBuilds:
+  argon2: true # native argon2id binding (password hashing)
+  esbuild: true # used by drizzle-kit / tsx / vite
 minimumReleaseAgeExclude:
   - '@typescript-eslint/eslint-plugin@8.75.0'
   - '@typescript-eslint/parser@8.75.0'
