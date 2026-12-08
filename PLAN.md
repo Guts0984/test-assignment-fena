@@ -60,7 +60,7 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 | Code style | **NestJS apps (api, worker): classic Nest** — modules, controllers, services, repositories (OOP + DI). **Everything else functional**: `packages/*` (domain rules, contracts, db schema, platform helpers) and `apps/web`. Business rules live in pure `packages/domain` and are called by services. |
 | HTTP platform | **Express** (Nest default, `@nestjs/platform-express` + Express 5) — the brief doesn't ask for Fastify. |
 | Git | Each finished block: commit → push `dev` → PR `dev→main` with auto-merge (merge commit) gated by GitHub Actions CI. Never wait for CI — keep building; check CI at the start of the next block. |
-| Dev env | **Docker Desktop only** — host needs just Docker Desktop, git, gh (no Node/pnpm on host). `compose.yaml` = production-like images + `toolbox` service (profile `tools`) for all pnpm commands; `compose.dev.yaml` overlay = hot reload via Compose Watch; optional `.devcontainer/` (VS Code/Cursor attach to `toolbox` for IntelliSense). |
+| Dev env | **Docker Desktop only** — host needs just Docker Desktop, git, gh (no Node/pnpm on host). `compose.yaml` = production-like images + `toolbox` service (profile `tools`) for all pnpm commands; `compose.dev.yaml` overlay = hot reload via Compose Watch. (No `.devcontainer` — dropped by the owner.) |
 
 ---
 
@@ -213,7 +213,7 @@ Each block = one or more conventional commits, then **ship-block** skill (push `
 - husky + lint-staged + commitlint.
 - CI workflow skeleton (`lint`, `typecheck`, `unit`) + resolve action major versions.
 - GitHub setup via `gh`: enable `allow_auto_merge`, `allow_merge_commit`; protect `main` (require status check `ci-gate`, no force push). Create `dev`.
-- `toolbox` service + `.devcontainer/devcontainer.json` (uses `compose.yaml` service `toolbox`).
+- `toolbox` service (profile `tools`).
 - **DoD:** `docker compose run --rm toolbox pnpm lint typecheck test` green on empty packages; CI green; first PR auto-merged.
 
 ### Block 1 — Infrastructure skeleton
