@@ -80,7 +80,7 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 
 | Component | Version | Notes |
 |---|---|---|
-| Node.js | **26 LTS** ("Lithium") | Image `node:26-alpine`; `.nvmrc` = `26`; `"engines": { "node": ">=26 <27" }`. |
+| Node.js | **26 LTS** ("Lithium") | Image `node:26-alpine`; `.nvmrc` = `26` (Docker images + CI); `"engines": { "node": ">=24" }`: Node 24 LTS also accepted, no hard 26 requirement. |
 | pnpm | **^12.26.0** | Corepack was removed from Node ≥25 → install with `npm i -g pnpm@12` in Dockerfiles; `"engines": { "pnpm": ">=12.26.0 <13" }`. (`packageManager` field requires an exact version, so we don't use it; Turborepo's workspace detection is satisfied by `"devEngines": { "packageManager": { "name": "pnpm", "version": "^12.0.0", "onFail": "warn" } }`: any pnpm 12 is fine (same lockfile format), so a mismatch only warns.) pnpm ≥11 reads only auth/registry keys from `.npmrc` → `savePrefix: '^'` and `engineStrict: true` live in `pnpm-workspace.yaml`. |
 | PostgreSQL | **18** (≥18.7) | `postgres:18-alpine` — minor releases are bug/security only, auto-picked. PG 19 GA'd 2026-11-19 — too fresh for drizzle-kit 0.31 support; stay on 18. PG18 gives native `uuidv7()`. |
 | Redis | **8** (≥8.10.3) | `redis:8-trixie` (AOF on). |
