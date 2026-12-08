@@ -20,6 +20,16 @@ const codeForHttpStatus = (status: number): ErrorCode => {
   return 'INTERNAL_ERROR';
 };
 
+/** Lockouts carry `retryAfterSeconds` in details → standard Retry-After header. */
+const retryAfterOf = (exception: unknown): number | undefined => {
+  if (!(exception instanceof DomainException)) return undefined;
+  const details = exception.details;
+  if (typeof details !== 'object' || details === null || !('retryAfterSeconds' in details))
+    return undefined;
+  const value = details.retryAfterSeconds;
+  return typeof value === 'number' && value > 0 ? Math.ceil(value) : undefined;
+};
+
 /**
  * Every error leaves the API as `{ error: { code, message, details? }, requestId }`.
  * Unknown errors become 500 INTERNAL_ERROR; their stack is logged, never returned.
@@ -35,6 +45,8 @@ export class DomainExceptionFilter implements ExceptionFilter {
     const requestId = typeof req.id === 'string' ? req.id : undefined;
 
     const { status, body } = this.toResponse(exception);
+    const retryAfter = retryAfterOf(exception);
+    if (retryAfter !== undefined) res.setHeader('Retry-After', String(retryAfter));
     if (status >= 500) {
       this.logger.error(
         { err: exception, requestId, path: req.originalUrl },

@@ -244,7 +244,7 @@ Each block = one or more conventional commits, then **ship-block** skill (push `
 - Tests run through Turborepo (`dependsOn: ^build`): Vitest global-setup files load workspace packages via Node, so their `dist/` must exist; test files themselves resolve `src` via `@fena/source`.
 
 ### Block 5 — Auth + brute-force protection
-- Orders API: `POST /v1/auth/sessions`, `DELETE /v1/auth/sessions/current`, `GET /v1/me`. Opaque session token in Redis (`sess:<sha256>`, sliding TTL). Global `InternalTokenGuard` + `SessionGuard`; `@ClientIp()` from `X-Client-Ip`.
+- Orders API: `POST /v1/auth/sessions`, `DELETE /v1/auth/sessions/current`, `GET /v1/auth/me` (A19). Opaque session token in Redis (`sess:<sha256>`, sliding TTL). Global `InternalTokenGuard` + `SessionGuard`; `@ClientIp()` from `X-Client-Ip`.
 - (BFF side of login — cookie set/clear — is built in Block 12.)
 - Lockout: `login:fail:<sha256(email)>:<ip>` (5 fails / 15 min → 15 min lock for that pair only); per-IP `login:ip:<ip>` (30 / 15 min). Dummy argon2 verify for unknown emails (timing-safe, no enumeration). Generic `INVALID_CREDENTIALS`; `TOO_MANY_ATTEMPTS` with `Retry-After`.
 - nginx (public) `limit_req zone=login 10r/m burst=5 nodelay` on `/api/auth/login` per IP (+ `limit_req_status 429`).
