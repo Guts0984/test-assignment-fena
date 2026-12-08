@@ -60,6 +60,7 @@ const functionalRules = {
  *   functional?: boolean,
  *   node?: boolean,
  *   browser?: boolean,
+ *   nest?: boolean,
  *   ignores?: string[],
  *   extra?: import('eslint').Linter.Config[],
  * }} options
@@ -69,6 +70,7 @@ export const createConfig = ({
   functional: useFunctional = true,
   node = true,
   browser = false,
+  nest = false,
   ignores = [],
   extra = [],
 }) =>
@@ -87,7 +89,13 @@ export const createConfig = ({
     ...tseslint.configs.strictTypeChecked,
     {
       languageOptions: {
-        parserOptions: { projectService: true, tsconfigRootDir: dirname },
+        parserOptions: {
+          projectService: true,
+          tsconfigRootDir: dirname,
+          // Nest DI reads constructor types via decorator metadata: tells
+          // consistent-type-imports not to turn injected classes into `import type`.
+          ...(nest ? { emitDecoratorMetadata: true, experimentalDecorators: true } : {}),
+        },
         globals: { ...(node ? globals.node : {}), ...(browser ? globals.browser : {}) },
       },
       plugins: { boundaries },
@@ -117,6 +125,15 @@ export const createConfig = ({
         'no-console': 'error',
       },
     },
+    nest
+      ? {
+          files: ['**/*.ts'],
+          rules: {
+            // Nest idioms: empty decorated module classes, static mappers.
+            '@typescript-eslint/no-extraneous-class': 'off',
+          },
+        }
+      : {},
     useFunctional
       ? {
           files: ['**/*.{ts,tsx}'],
