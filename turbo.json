@@ -18,7 +18,17 @@
     },
     "test:int": {
       "dependsOn": ["^build"],
-      "cache": false
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "INTERNAL_API_TOKEN",
+        "PAYMENT_TTL_SECONDS",
+        "EMAIL_FAILURE_RATE",
+        "REFUND_FAILURE_RATE",
+        "NODE_ENV",
+        "CI"
+      ]
     },
     "test:e2e": {
       "cache": false

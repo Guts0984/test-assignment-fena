@@ -60,7 +60,7 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 | Code style | **NestJS apps (api, worker): classic Nest** — modules, controllers, services, repositories (OOP + DI). **Everything else functional**: `packages/*` (domain rules, contracts, db schema, platform helpers) and `apps/web`. Business rules live in pure `packages/domain` and are called by services. |
 | HTTP platform | **Express** (Nest default, `@nestjs/platform-express` + Express 5) — the brief doesn't ask for Fastify. |
 | Git | Each finished block: commit → push `dev` → PR `dev→main` with auto-merge (merge commit) gated by GitHub Actions CI. Never wait for CI — keep building; check CI at the start of the next block. |
-| Dev env | **Docker Desktop only** — host needs just Docker Desktop, git, gh (no Node/pnpm on host). `compose.yaml` = production-like images + `toolbox` service (profile `tools`) for all pnpm commands; `compose.dev.yaml` overlay = hot reload via Compose Watch; optional `.devcontainer/` (VS Code/Cursor attach to `toolbox` for IntelliSense). |
+| Dev env | **Docker Desktop only** — host needs just Docker Desktop, git, gh (no Node/pnpm on host). `compose.yaml` = production-like images + `toolbox` service (profile `tools`) for all pnpm commands; `compose.dev.yaml` overlay = hot reload via Compose Watch. (No `.devcontainer` — dropped by the owner.) |
 
 ---
 
@@ -133,7 +133,7 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 | drizzle-orm | ^0.45.4 | Stable line (1.0 is RC — do not use). |
 | drizzle-kit | ^0.31.11 | Dev only. Known transitive deprecation warning (`@esbuild-kit/esm-loader`) — accepted, document in README. |
 | pg / @types/pg | ^8.23.1 / ^8.23.1 | node-postgres driver. |
-| argon2 | ^0.45.2 | argon2id. |
+| argon2 | ^0.45.2 | argon2id. Native build → listed in `allowBuilds` in `pnpm-workspace.yaml` (pnpm ≥10 blocks dependency build scripts by default; only `argon2` and `esbuild` are allowed). |
 | nodemailer / @types/nodemailer | ^10.6.4 / ^8.0.2 | SMTP to Mailpit. |
 | pino / pino-http / nestjs-pino | ^10.4.0 / ^11.0.0 / ^5.3.2 | Structured JSON logs with requestId. |
 | @swc/core / unplugin-swc | ^1.16.30 / ^2.0.0 | Decorator metadata in Vitest for Nest tests. |
@@ -213,7 +213,7 @@ Each block = one or more conventional commits, then **ship-block** skill (push `
 - husky + lint-staged + commitlint.
 - CI workflow skeleton (`lint`, `typecheck`, `unit`) + resolve action major versions.
 - GitHub setup via `gh`: enable `allow_auto_merge`, `allow_merge_commit`; protect `main` (require status check `ci-gate`, no force push). Create `dev`.
-- `toolbox` service + `.devcontainer/devcontainer.json` (uses `compose.yaml` service `toolbox`).
+- `toolbox` service (profile `tools`).
 - **DoD:** `docker compose run --rm toolbox pnpm lint typecheck test` green on empty packages; CI green; first PR auto-merged.
 
 ### Block 1 — Infrastructure skeleton
@@ -230,6 +230,7 @@ Each block = one or more conventional commits, then **ship-block** skill (push `
 - Programmatic migrator (`migrate` service) + idempotent seed (upsert by id) with the dataset in `docs/db.md`.
 - `createDb(url)` client factory + exported `Db`/`Tx` types; Nest `DatabaseService` (in each app) wraps it with `transaction()`. Repositories are Nest `@Injectable` classes in the apps.
 - **Tests:** integration — migrations apply on empty DB; seed idempotent (run twice → same counts); constraints (negative price, bad percentage) rejected.
+- Test DBs: `@fena/db/testing` (`prepareTemplateDb` in Vitest globalSetup, `createTestDb()` per file = `CREATE DATABASE … TEMPLATE fena_template`), reused by api/worker integration tests. Turborepo strict env mode → `test:int` declares `passThroughEnv` (DATABASE_URL, REDIS_URL, …). CI `integration` job uses Postgres/Redis service containers.
 
 ### Block 3 — Domain core (pure, TDD)
 - `packages/domain`: `Money` helpers (integer minor units, `roundHalfUp`), `vatRateFor(country)`, `priceFor(product, currency)`, `evaluateCoupon`, `priceOrder` (line-level breakdown), order/payment **state machine** (`transition(state, event) → Result`), `canPay`, `canRefund`, `isExpired(now)`.

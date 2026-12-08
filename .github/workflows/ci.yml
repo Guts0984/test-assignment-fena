@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  # dev: every block push; main: post-merge verification (filterable as branch:main).
   push:
-    branches: [dev]
+    branches: [dev, main]
   pull_request:
     branches: [main]
 
@@ -32,10 +33,43 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test
 
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: fena
+          POSTGRES_PASSWORD: fena
+          POSTGRES_DB: fena_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fena -d fena_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+      redis:
+        image: redis:8-trixie
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://fena:fena@localhost:5432/fena_test
+      REDIS_URL: redis://localhost:6379
+      INTERNAL_API_TOKEN: test-internal-token
+      PAYMENT_TTL_SECONDS: '8'
+      EMAIL_FAILURE_RATE: '0'
+      REFUND_FAILURE_RATE: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm test:int
+
   # Single required status check for branch protection on main.
   ci-gate:
     if: always()
-    needs: [lint-typecheck, unit]
+    needs: [lint-typecheck, unit, integration]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs succeeded
