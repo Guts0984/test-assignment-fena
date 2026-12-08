@@ -1,3 +1,3 @@
-import { integrationPreset } from '@fena/config/vitest';
+import { integrationConfig } from '../../vitest.shared.js';
 
-export default integrationPreset({ test: { globalSetup: ['./test/global-setup.ts'] } });
+export default integrationConfig({ test: { globalSetup: ['./test/global-setup.ts'] } });

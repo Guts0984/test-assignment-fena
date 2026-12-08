@@ -1,5 +1,11 @@
 export * from './schema/index.js';
-export * from './client.js';
-export * from './migrator.js';
-export * from './seed/seed.js';
-export * from './seed/data.js';
+export {
+  createDb,
+  runMigrations,
+  type Db,
+  type DbHandle,
+  type DbOptions,
+  type Executor,
+  type Tx,
+} from './client.js';
+export { seed, type SeedCounts, type SeedOptions } from './seed/seed.js';

@@ -1,6 +1,6 @@
 /** Branded ids: a CustomerId can't be passed where an OrderId is expected. */
 declare const brand: unique symbol;
-export type Brand<T, B extends string> = T & { readonly [brand]: B };
+type Brand<T, B extends string> = T & { readonly [brand]: B };
 
 export type CustomerId = Brand<string, 'CustomerId'>;
 export type ProductId = Brand<string, 'ProductId'>;

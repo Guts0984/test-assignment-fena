@@ -14,7 +14,8 @@ export type Coupon = {
   readonly usedAt: Date | null;
 };
 
-export type CouponStatus = 'available' | 'expired' | 'used';
+export const COUPON_STATUSES = ['available', 'expired', 'used'] as const;
+export type CouponStatus = (typeof COUPON_STATUSES)[number];
 
 /** Status shown in the coupon list [R-CPN-7]. "used" wins over "expired". */
 export const couponStatus = (coupon: Coupon): CouponStatus => {

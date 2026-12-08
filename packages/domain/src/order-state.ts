@@ -44,7 +44,7 @@ const UNPAID: readonly OrderState[] = [
 ];
 
 /** The complete allow-list. Anything not listed is rejected. */
-export const TRANSITIONS: Readonly<Record<OrderEvent, Rule>> = {
+const TRANSITIONS: Readonly<Record<OrderEvent, Rule>> = {
   payment_failed: { from: UNPAID, to: { orderStatus: 'pending', paymentStatus: 'failed' } },
   payment_succeeded: { from: UNPAID, to: { orderStatus: 'confirmed', paymentStatus: 'paid' } },
   expired: { from: UNPAID, to: { orderStatus: 'cancelled', paymentStatus: 'expired' } },
@@ -113,7 +113,7 @@ export const checkPayable = (order: PayableOrder, now: Date): Result<OrderState,
   return next;
 };
 
-export const canPay = (order: PayableOrder, now: Date): boolean => checkPayable(order, now).ok;
+const canPay = (order: PayableOrder, now: Date): boolean => checkPayable(order, now).ok;
 
 /** Full refunds only, only for paid orders, no time window [R-REF-1, A10]. */
 export const canRefund = (order: OrderState): boolean => transition(order, 'refund_requested').ok;
@@ -130,5 +130,3 @@ export const availableActions = (
 /** Seconds left to pay (never negative), from server time — clock-skew safe [R-EXP-4]. */
 export const secondsUntilExpiry = (expiresAt: Date, now: Date): number =>
   Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / 1000));
-
-export const formatOrderNumber = (n: number): string => `FN-${String(n).padStart(6, '0')}`;

@@ -4,13 +4,11 @@
 FROM node:24-bookworm-slim
 RUN npm i -g pnpm@12 && pnpm config set --global store-dir /pnpm/store
 WORKDIR /repo
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY packages/config/package.json packages/config/
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY apps/e2e/package.json apps/e2e/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter @fena/e2e...
 RUN cd apps/e2e && pnpm exec playwright install --with-deps chromium
-COPY packages/config packages/config
 COPY apps/e2e apps/e2e
 WORKDIR /repo/apps/e2e
 CMD ["pnpm", "exec", "playwright", "test"]

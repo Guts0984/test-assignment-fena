@@ -1,5 +1,4 @@
 {
-  "extends": "@fena/config/tsconfig/library.json",
-  "compilerOptions": { "rootDir": "." },
+  "extends": "../../tsconfig.base.json",
   "include": ["src", "test", "*.ts"]
 }

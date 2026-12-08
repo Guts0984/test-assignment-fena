@@ -1,9 +1,28 @@
-// Business error codes produced by pure domain functions. packages/contracts
-// re-exports these alongside transport-level codes (VALIDATION_FAILED, …).
+// Business error codes produced by pure domain functions. packages/api-schema
+// builds the API error codes from DOMAIN_ERROR_CODES plus transport-level codes.
 import type { ProductId } from './ids.js';
 
-export type CouponErrorCode =
-  'COUPON_NOT_FOUND' | 'COUPON_EXPIRED' | 'COUPON_ALREADY_USED' | 'COUPON_NOT_APPLICABLE';
+export const COUPON_ERROR_CODES = [
+  'COUPON_NOT_FOUND',
+  'COUPON_EXPIRED',
+  'COUPON_ALREADY_USED',
+  'COUPON_NOT_APPLICABLE',
+] as const;
+export type CouponErrorCode = (typeof COUPON_ERROR_CODES)[number];
+
+export const DOMAIN_ERROR_CODES = [
+  'CUSTOMER_NOT_FOUND',
+  'EMAIL_MISMATCH',
+  'INVALID_ORDER_ITEMS',
+  'PRODUCT_NOT_FOUND',
+  'PRODUCT_NOT_AVAILABLE_IN_CURRENCY',
+  ...COUPON_ERROR_CODES,
+  'ORDER_NOT_PAYABLE',
+  'ORDER_EXPIRED',
+  'ORDER_NOT_REFUNDABLE',
+  'INVALID_TRANSITION',
+] as const;
+export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];
 
 export type DomainError =
   | { readonly code: 'CUSTOMER_NOT_FOUND'; readonly details?: undefined }
@@ -30,4 +49,6 @@ export type DomainError =
       };
     };
 
-export type DomainErrorCode = DomainError['code'];
+// Compile-time guard: DOMAIN_ERROR_CODES lists exactly the codes of DomainError.
+type SameUnion<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const _codesMatchErrors: SameUnion<DomainError['code'], DomainErrorCode> = true;

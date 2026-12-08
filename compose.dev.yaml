@@ -5,7 +5,7 @@
 
 x-dev-build: &dev-build
   context: .
-  dockerfile: Dockerfile
+  dockerfile: infra/docker/app.Dockerfile
   target: dev
 
 services:
@@ -51,8 +51,11 @@ services:
           path: apps/web/src
           target: /repo/apps/web/src
         - action: sync
-          path: apps/web/public
-          target: /repo/apps/web/public
+          path: apps/web/app
+          target: /repo/apps/web/app
+        - action: sync
+          path: apps/web/proxy.ts
+          target: /repo/apps/web/proxy.ts
         - { action: rebuild, path: pnpm-lock.yaml }
         - { action: rebuild, path: packages }
 

@@ -11,9 +11,9 @@
       "default": "./dist/index.js"
     },
     "./testing": {
-      "@fena/source": "./src/testing/index.ts",
-      "types": "./dist/testing/index.d.ts",
-      "default": "./dist/testing/index.js"
+      "@fena/source": "./src/testing/test-db.ts",
+      "types": "./dist/testing/test-db.d.ts",
+      "default": "./dist/testing/test-db.js"
     }
   },
   "files": [
@@ -23,19 +23,19 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "db:generate": "drizzle-kit generate",
-    "migrate": "node dist/migrate.js",
+    "migrate": "node dist/migrate-and-seed.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
     "test:int": "vitest run --config vitest.int.config.ts"
   },
   "dependencies": {
+    "@fena/api-schema": "workspace:*",
+    "@fena/domain": "workspace:*",
     "argon2": "^0.45.2",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@fena/config": "workspace:*",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15"

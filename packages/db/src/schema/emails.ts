@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, integer, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core';
-import { citext, createdAt, nullableTimestamp, updatedAt, uuidV7Pk } from './columns.js';
+import { citext, createdAt, timestamptz, updatedAt, uuidV7Pk } from './columns.js';
 import { emailStatus, emailType } from './enums.js';
 import { orders } from './orders.js';
 
@@ -17,7 +17,7 @@ export const emailNotifications = pgTable(
     status: emailStatus('status').notNull().default('queued'),
     attempts: integer('attempts').notNull().default(0),
     lastError: text('last_error'),
-    sentAt: nullableTimestamp('sent_at'),
+    sentAt: timestamptz('sent_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

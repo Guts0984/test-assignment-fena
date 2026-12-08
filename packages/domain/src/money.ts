@@ -1,6 +1,4 @@
 // All money is integer minor units (pence / cent). Every rounding goes through here.
-import type { Currency } from './market.js';
-
 export type Minor = number;
 
 /**
@@ -19,9 +17,3 @@ export const percentOf = (amount: Minor, pct: number): Minor => roundHalfUp(amou
 export const basisPointsOf = (amount: Minor, bp: number): Minor => roundHalfUp(amount, bp, 10_000);
 
 export const sumMinor = (amounts: readonly Minor[]): Minor => amounts.reduce((a, b) => a + b, 0);
-
-const LOCALE: Readonly<Record<Currency, string>> = { GBP: 'en-GB', EUR: 'en-IE' };
-
-/** Display formatting [R-CALC-4]: £768.00 / €1,049.00. */
-export const formatMoney = (amount: Minor, currency: Currency): string =>
-  new Intl.NumberFormat(LOCALE[currency], { style: 'currency', currency }).format(amount / 100);
