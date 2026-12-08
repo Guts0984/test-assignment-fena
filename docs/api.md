@@ -88,8 +88,9 @@ event: order.updated
 id: <order_events.id>
 data: {"orderId":"…","orderStatus":"confirmed","paymentStatus":"paid","eventType":"payment_succeeded","at":"…"}
 
-event: ping          (every 15s)
-retry: 3000
+event: ping          (every 15s, data: {"serverTime":"…"})
+
+event: ready         (first frame on connect; carries retry: 3000 and serverTime)
 ```
 
 Client reaction: invalidate TanStack Query keys `['orders']` and `['order', orderId]`; toast for terminal changes (paid, expired, refunded, email failed).
