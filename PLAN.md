@@ -160,7 +160,7 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 | date-fns | ^4.4.0 | |
 | msw | ^3.0.10 | Component-test API mocking. |
 | @testing-library/react / user-event / jest-dom | ^16.3.3 / ^14.6.14 / ^8.0.0 | |
-| @vitejs/plugin-react / vite-tsconfig-paths / jsdom | ^6.3.1 / ^6.1.1 / ^31.0.1 | |
+| @vitejs/plugin-react / jsdom | ^6.3.1 / ^31.0.1 | |
 | @playwright/test | ^1.65.2 | apps/e2e. |
 | @axe-core/playwright | ^4.14.1 | apps/e2e (dev only): automated WCAG 2.1 AA check of key screens — the a11y target of Block 16 as a regression test. |
 
@@ -292,7 +292,7 @@ Each block = one or more conventional commits, then **ship-block** skill (push `
 ### Block 12 — Web foundation
 - Next 16.5 app, `output: "standalone"`, `typedRoutes: true`, Turbopack.
 - Tailwind 4 + shadcn init (`new-york`, CSS variables, zinc base) + design tokens from `docs/client.md`; Geist fonts; `next-themes`; `sonner`; TanStack Query provider; nuqs adapter.
-- **BFF layer**: `shared/bff/orders-api.ts` (server-only fetch to `ORDERS_API_URL` with internal token, session, client IP, request id, idempotency key; zod-parsed), `session-cookie.ts`, `csrf.ts`, `handle()` route helper, `sse-proxy.ts`; Route Handlers `/api/auth/login|logout`, `/api/me`, `/api/orders/events`. Browser client `shared/api/client.ts` → same-origin `/api/*` only.
+- **BFF layer**: `shared/bff/orders-api.ts` (server-only fetch to `ORDERS_API_URL` with internal token, session, client IP, request id, idempotency key; zod-parsed), `session-cookie.ts`, `route-handler.ts` (`handle()` and input helpers), CSRF check in the proxy; Route Handlers `/api/auth/login|logout|expired`, `/api/orders/events`. Browser client `shared/api/client.ts` → same-origin `/api/*` only.
 - `proxy.ts`: redirect unauthenticated users (no session cookie) to `/login?next=…` (401 JSON for `/api/*`); redirect logged-in away from `/login`.
 - App shell (header, nav, theme toggle, user menu, cart button), error/not-found/loading boundaries.
 - Login page (spec in `docs/client.md`).
@@ -305,7 +305,7 @@ Each block = one or more conventional commits, then **ship-block** skill (push `
 - **Tests:** cart reducer unit tests; product card availability rendering; add/remove flows.
 
 ### Block 14 — Checkout
-- BFF routes: `/api/views/checkout`, `/api/orders/quote`, `POST /api/orders`, `/api/coupons`.
+- BFF routes: `/api/orders/quote`, `POST /api/orders` (the checkout page loads customer + coupons server-side).
 - Two-column checkout: contact email (prefilled, editable), delivery country (from profile, read-only, flag), coupon picker (customer coupons with state + reason), sticky summary using `POST /orders/quote` (debounced), place-order with idempotency key, error mapping to inline messages.
 - **Tests:** component — coupon not applicable reason shown; email mismatch error; submit disabled while pending.
 
@@ -344,7 +344,7 @@ Each block = one or more conventional commits, then **ship-block** skill (push `
 |---|---|
 | Nest 12 ESM + Vitest decorator metadata | `unplugin-swc` in Vitest config; spike in Block 4 first. |
 | Express SSE behind nginx | `@Sse()` sets headers; also send `X-Accel-Buffering: no`; disable compression on that route. |
-| SSE through the BFF | Route Handler with `export const dynamic = 'force-dynamic'`, Node runtime, pipe upstream `body` as `ReadableStream`, abort upstream on `req.signal`; heartbeat from API keeps proxies alive. |
+| SSE through the BFF | Route Handler (dynamic and Node runtime by default since Next 15), pipe upstream `body` as `ReadableStream`, abort upstream on `req.signal`; heartbeat from API keeps proxies alive. |
 | Client IP lost through BFF | nginx overwrites `X-Real-IP`; BFF forwards as `X-Client-Ip`; API trusts it only with valid internal token; integration test proves per-IP isolation end-to-end. |
 | Drizzle/PG18 type mismatch | Stay on PG 18 + drizzle ^0.45 (0.x caret = same minor); integration tests on real PG. |
 | SSE through nginx buffered | Dedicated location with `proxy_buffering off`, `X-Accel-Buffering: no`, long `proxy_read_timeout`. |

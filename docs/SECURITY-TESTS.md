@@ -58,7 +58,7 @@ Mutation check: removing both stock guards (the domain shortfall check and the c
 | Paying at/after `expires_at` before the expiry job ran | 409 `ORDER_EXPIRED` (checked in SQL too) | 409 | ✅ |
 | Paying someone else's order | 404 | 404 | ✅ |
 | Replaying the payment key / reusing it with another body | Same result, no second attempt / 422 | as expected | ✅ |
-| SMTP failing (simulated) | Payment unaffected; retries recorded; DLQ after the last attempt | as expected | ✅ |
+| SMTP failing (simulated) | Payment unaffected; retries recorded; `failed` after the last attempt | as expected | ✅ |
 | Duplicate email job | One email (Message-ID = notification id, `sent` rows skipped) | one | ✅ |
 
 Redis-down behaviour: login fails closed (500 → the BFF shows a generic error), because Redis holds both sessions and counters. Accepted for this scope.

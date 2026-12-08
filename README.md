@@ -116,7 +116,7 @@ flowchart LR
 | nginx (edge) | The only public entry point. Applies per-IP rate limits (strict on login), sets the request id, overwrites the client IP, passes SSE through, and adds security headers. A second, internal listener load-balances web → the API replicas. |
 | Next.js (UI + **BFF**) | Server-rendered pages plus `/api/*` route handlers. It keeps the session token in an **httpOnly cookie**, so the browser never sees it. It checks CSRF (Origin), forwards the client IP and request id, builds screen-shaped view models, and proxies the live stream. **The browser never talks to the Orders API.** |
 | Orders API (internal) | All business operations: login and lockout, catalogue, quotes, orders, payments, refund requests, and the live stream. Writes the state change and its **outbox** row in one transaction. Never does slow I/O inside a request. |
-| Worker | Relays the outbox to BullMQ, expires orders on time (delayed job plus a sweeper as a safety net), sends email with retries and a dead-letter queue (DLQ), processes refunds, and cleans up old idempotency keys. |
+| Worker | Relays the outbox to BullMQ, expires orders on time (delayed job plus a sweeper as a safety net), sends email with retries (jobs that fail every attempt are kept for a retry script), processes refunds, and cleans up old idempotency keys. |
 | PostgreSQL | Source of truth: constraints, row locks for stock and coupons, the outbox. |
 | Redis | BullMQ queues, sessions, lockout counters, pub/sub for live updates. |
 
@@ -129,7 +129,7 @@ flowchart LR
 | Edge, load balancing, rate limits | **Implemented**: nginx with per-IP limits and 2 API replicas | Managed LB + WAF/CDN, TLS, distributed edge limits |
 | BFF ↔ API trust | **Implemented**: private network + `X-Internal-Token` | mTLS or workload-identity tokens |
 | Orders, stock, coupons, VAT, expiry, outbox, idempotency | **Implemented** | as is |
-| Queues and scheduling | **Implemented**: Redis + BullMQ, job schedulers, DLQ + replay script | Managed HA Redis (or SQS), queue-depth and DLQ alerts |
+| Queues and scheduling | **Implemented**: Redis + BullMQ, job schedulers, failed-email retry script | Managed HA Redis (or SQS), queue-depth and failed-job alerts |
 | Live updates | **Implemented**: SSE via Redis pub/sub, proxied by the BFF | Dedicated realtime gateway at large scale |
 | Payments and refunds | **Simulated**: the customer picks the outcome; the refund provider is a stub with retries | A real payment provider with signed webhooks and a reconciliation job |
 | Email | **Simulated**: Mailpit with failure injection | SES/Postmark, bounce and complaint webhooks |
@@ -176,8 +176,8 @@ The goal is **few, sharp tests that would catch a plausible bug**, not a coverag
 | Layer | Count | What it proves |
 |---|---|---|
 | Domain unit (Vitest) | 469 cases, mostly tables | Rounding and VAT, the worked pricing example, coupon precedence, every allowed and forbidden status transition, expiry boundaries |
-| Web unit and component (Vitest, RTL, MSW) | 41 | Cart reducer and storage, availability and coupon-reason logic, error mapping, which actions each order status allows, timeline, BFF route handlers (cookie never in the body, CSRF, idempotency key forwarded, 401 clears the cookie) |
-| Integration (Vitest, **real** Postgres and Redis) | 146 | The HTTP contracts and every error code; races (no oversell, parallel idempotent requests, lockout bursts); outbox → worker → email retries, DLQ and refunds; SSE across two API instances; attack tests ([`docs/SECURITY-TESTS.md`](docs/SECURITY-TESTS.md)) |
+| Web unit and component (Vitest, RTL, MSW) | 44 | Cart reducer and storage, availability and coupon-reason logic, error mapping, which actions each order status allows, timeline, BFF route handlers (cookie never in the body, idempotency key forwarded, 401 clears the cookie) and the proxy (auth redirects, CSRF) |
+| Integration (Vitest, **real** Postgres and Redis) | 146 | The HTTP contracts and every error code; races (no oversell, parallel idempotent requests, lockout bursts); outbox → worker → email retries and refunds; SSE across two API instances; attack tests ([`docs/SECURITY-TESTS.md`](docs/SECURITY-TESTS.md)) |
 | End-to-end (Playwright vs the full Docker stack) | **10 journeys** | Happy path with FURN20 → pay → email in Mailpit; fail → retry with a second tab updating live; expiry with no browser open (stock restored); refund → live *Refunded* + refund email; EUR/IE coupon and VAT rules; unpriced, out-of-stock and backorder products; lockout per (email, IP); another customer's order → not found, and the API unreachable from the browser; mobile journey (Pixel 7); **axe WCAG 2.1 AA** scan of four key screens |
 
 Bugs found by the tests are logged with root cause and regression test in [`docs/BUGS_FOUND.md`](docs/BUGS_FOUND.md). Examples: the lockout race, list item counts of 0, and an idempotency key generator that broke on plain-HTTP hosts. CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit, integration and E2E. A single `ci-gate` check guards `main`.
@@ -190,9 +190,9 @@ Bugs found by the tests are logged with root cause and regression test in [`docs
 - **The cart** lives on one device (`localStorage`), not on the server.
 - **The header** has no search or command palette; search is on the Shop page. Accessibility is checked with axe (WCAG 2.1 AA) on four screens, but there's no full manual audit or Lighthouse CI.
 - **The E2E suite needs a freshly seeded stack**, because seed coupons are single-use. CI always starts one; locally, run `down -v` before a second run.
-- **No admin back office.** Inspecting the DLQ and replaying jobs is done with a worker script.
+- **No admin back office.** Failed emails are resent with a worker script (`emails:retry`).
 - **Intermediate email retries** appear on the order's email card and as live events, not as timeline rows (A22).
-- **Email is at-least-once.** If SMTP accepts a message but the database write that marks it sent then fails, the retry sends it again (Mailpit doesn't deduplicate by Message-ID; real providers dedupe with an idempotency key). A notification whose *last* attempt fails before sending (e.g. the database is down) stays `retrying` with no dead-letter entry. Production needs a sweeper for stuck notifications.
+- **Email is at-least-once.** If SMTP accepts a message but the database write that marks it sent then fails, the retry sends it again (Mailpit doesn't deduplicate by Message-ID; real providers dedupe with an idempotency key). A notification whose *last* attempt fails before sending (e.g. the database is down) stays `retrying` instead of `failed`. Production needs a sweeper for stuck notifications.
 - **Checkout can reveal registered emails** to a signed-in user (`CUSTOMER_NOT_FOUND` vs `EMAIL_MISMATCH`). The brief requires the distinct error; the trade-off is logged as A25.
 - **Compose image and volume names are fixed** (`fena-*:local`, `fena_node_modules`). A second checkout of the repo on the same machine shares them.
 
@@ -211,13 +211,13 @@ What I'd add before real traffic, roughly in order:
    - Migrations as a gated pipeline step (expand/contract).
    - Partitioning or archiving for `order_events` and the outbox.
    - Highly available Redis with persistence, or SQS for the queues.
-4. **Operations:** OpenTelemetry traces across web → API → worker. Metrics and alerts on queue depth, DLQ size, expiry lag, outbox age, 5xx and p95 latency, and lockout spikes. Runbooks for DLQ replay and stuck refunds.
+4. **Operations:** OpenTelemetry traces across web → API → worker. Metrics and alerts on queue depth, failed jobs, expiry lag, outbox age, 5xx and p95 latency, and lockout spikes. Runbooks for failed emails and stuck refunds.
 5. **Delivery:**
    - Container images built once and promoted dev → staging → prod; staging runs the E2E suite.
    - Blue/green or canary releases.
    - Autoscaling: API on CPU and latency, worker on queue depth.
    - Readiness and liveness probes (health endpoints already exist).
-6. **Product gaps:** partial refunds, refund windows, an admin console (orders, refunds, DLQ), GDPR data export and deletion, localisation.
+6. **Product gaps:** partial refunds, refund windows, an admin console (orders, refunds, failed jobs), GDPR data export and deletion, localisation.
 
 ## 8. AI-assisted development
 
