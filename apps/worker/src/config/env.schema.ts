@@ -19,6 +19,10 @@ export const envSchema = z.object({
   EMAIL_FROM: z.string().min(3).default('Fena Shop <orders@fena.local>'),
   /** Probability (0–1) of a simulated transient SMTP failure (demo retries / DLQ). */
   EMAIL_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0),
+  /** Simulated payment-provider refunds [R-REF-1]: failure probability and latency range. */
+  REFUND_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0),
+  REFUND_MIN_LATENCY_MS: int(1000),
+  REFUND_MAX_LATENCY_MS: int(3000),
 });
 
 export type Env = z.infer<typeof envSchema>;

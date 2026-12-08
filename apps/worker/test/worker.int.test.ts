@@ -122,12 +122,6 @@ describe('worker: outbox relay, expiry, maintenance', () => {
           payload: { orderId, customerId: 'cus_alice', expiresAt: future().toISOString() },
         })),
       );
-      // An unrouted type (handled by a later block) stays pending.
-      await t.db.db.insert(outbox).values({
-        type: 'refund.requested',
-        aggregateId: ids[0] ?? '',
-        payload: {},
-      });
 
       const [a, b] = await Promise.all([relay.relayBatch(), relay.relayBatch()]);
       expect(a + b).toBe(30);
@@ -137,7 +131,6 @@ describe('worker: outbox relay, expiry, maintenance', () => {
       expect(
         rows.filter((r) => r.type === 'order.created').every((r) => r.status === 'dispatched'),
       ).toBe(true);
-      expect(rows.find((r) => r.type === 'refund.requested')?.status).toBe('pending');
 
       expect(await queue.getDelayedCount()).toBe(30);
       const job = await queue.getJob(expiryJobId(ids[0] ?? ''));
