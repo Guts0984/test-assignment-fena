@@ -1,0 +1,28 @@
+{
+  // Attach VS Code / Cursor to the toolbox container: IntelliSense sees the
+  // node_modules volume, terminals run pnpm natively. Host still needs only Docker.
+  "name": "fena-toolbox",
+  "dockerComposeFile": ["../compose.yaml"],
+  "service": "toolbox",
+  "runServices": ["toolbox"],
+  "workspaceFolder": "/app",
+  "overrideCommand": true,
+  "shutdownAction": "none",
+  "postCreateCommand": "pnpm install",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "vitest.explorer",
+        "bradlc.vscode-tailwindcss",
+        "ms-playwright.playwright"
+      ],
+      "settings": {
+        "typescript.tsdk": "node_modules/typescript/lib",
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode"
+      }
+    }
+  }
+}
