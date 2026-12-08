@@ -1,0 +1,30 @@
+{
+  "name": "@fena/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "zod API schemas, error codes, SSE event types — shared by the Orders API, BFF and UI",
+  "exports": {
+    ".": {
+      "@fena/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fena/domain": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fena/config": "workspace:*"
+  }
+}

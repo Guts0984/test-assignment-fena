@@ -240,6 +240,8 @@ Each block = one or more conventional commits, then **ship-block** skill (push `
 ### Block 4 — API foundation
 - Nest 12 + **Express** (default adapter), ESM, `ConfigModule` with zod env schema, `nestjs-pino` (requestId from nginx header), global `StandardSchemaValidationPipe`, global `DomainExceptionFilter` mapping `DomainException` → `{ error: { code, message, details }, requestId }`, `helmet()`, global prefix `v1`, global `InternalTokenGuard` (BFF-only API), graceful shutdown hooks, `/v1/health` (Terminus: db + redis). Infra modules: Database, Redis, Queue, Outbox, Events; `ClockService`, `IdService`.
 - **Tests:** integration via `supertest(app.getHttpServer())` — health, validation error shape, unknown route 404 shape.
+- Internal token is checked twice: an Express middleware **before routing** (so unknown paths can't be enumerated — they're 401 like everything else) and the global `InternalTokenGuard`. Only `/v1/health` is exempt.
+- Tests run through Turborepo (`dependsOn: ^build`): Vitest global-setup files load workspace packages via Node, so their `dist/` must exist; test files themselves resolve `src` via `@fena/source`.
 
 ### Block 5 — Auth + brute-force protection
 - Orders API: `POST /v1/auth/sessions`, `DELETE /v1/auth/sessions/current`, `GET /v1/me`. Opaque session token in Redis (`sess:<sha256>`, sliding TTL). Global `InternalTokenGuard` + `SessionGuard`; `@ClientIp()` from `X-Client-Ip`.

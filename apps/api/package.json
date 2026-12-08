@@ -9,17 +9,40 @@
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch dist/main.js",
     "start": "node dist/main.js",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:int": "vitest run --config vitest.int.config.ts"
   },
   "dependencies": {
+    "@fena/contracts": "workspace:*",
+    "@fena/db": "workspace:*",
+    "@fena/domain": "workspace:*",
+    "@fena/platform": "workspace:*",
+    "@nestjs/bullmq": "^12.0.2",
     "@nestjs/common": "^12.6.3",
+    "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/terminus": "^12.2.1",
+    "bullmq": "^6.7.13",
+    "drizzle-orm": "^0.45.4",
+    "helmet": "^8.3.0",
+    "ioredis": "^6.1.1",
+    "nestjs-pino": "^5.3.2",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@fena/config": "workspace:*"
+    "@fena/config": "workspace:*",
+    "@nestjs/testing": "^12.6.3",
+    "@swc/core": "^1.16.30",
+    "@types/express": "^5.0.6",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "unplugin-swc": "^2.0.0"
   },
   "files": [
     "dist"

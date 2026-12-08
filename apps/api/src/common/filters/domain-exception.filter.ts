@@ -1,0 +1,70 @@
+import type { ErrorBody, ErrorCode } from '@fena/contracts';
+import { ERROR_MESSAGES } from '@fena/contracts';
+import {
+  type ArgumentsHost,
+  Catch,
+  type ExceptionFilter,
+  HttpException,
+  Logger,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { DomainException } from '../exceptions/domain.exception.js';
+import { ERROR_HTTP_STATUS } from '../errors/error-http-map.js';
+
+/** Framework HTTP errors (404 route, body-parser 400/413, …) mapped onto our codes. */
+const codeForHttpStatus = (status: number): ErrorCode => {
+  if (status === 404) return 'ROUTE_NOT_FOUND';
+  if (status === 401) return 'UNAUTHENTICATED';
+  if (status === 429) return 'RATE_LIMITED';
+  if (status >= 400 && status < 500) return 'VALIDATION_FAILED';
+  return 'INTERNAL_ERROR';
+};
+
+/**
+ * Every error leaves the API as `{ error: { code, message, details? }, requestId }`.
+ * Unknown errors become 500 INTERNAL_ERROR; their stack is logged, never returned.
+ */
+@Catch()
+export class DomainExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger('Errors');
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const http = host.switchToHttp();
+    const res = http.getResponse<Response>();
+    const req = http.getRequest<Request & { id?: unknown }>();
+    const requestId = typeof req.id === 'string' ? req.id : undefined;
+
+    const { status, body } = this.toResponse(exception);
+    if (status >= 500) {
+      this.logger.error(
+        { err: exception, requestId, path: req.originalUrl },
+        exception instanceof Error ? exception.message : 'Unhandled error',
+      );
+    }
+    res.status(status).json({ ...body, ...(requestId === undefined ? {} : { requestId }) });
+  }
+
+  private toResponse(exception: unknown): { status: number; body: ErrorBody } {
+    if (exception instanceof DomainException) {
+      return {
+        status: ERROR_HTTP_STATUS[exception.code],
+        body: {
+          error: {
+            code: exception.code,
+            message: exception.message,
+            ...(exception.details === undefined ? {} : { details: exception.details }),
+          },
+        },
+      };
+    }
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
+      const code = codeForHttpStatus(status);
+      return { status, body: { error: { code, message: ERROR_MESSAGES[code] } } };
+    }
+    return {
+      status: 500,
+      body: { error: { code: 'INTERNAL_ERROR', message: ERROR_MESSAGES.INTERNAL_ERROR } },
+    };
+  }
+}

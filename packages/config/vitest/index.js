@@ -4,13 +4,21 @@ import { defineConfig, mergeConfig } from 'vitest/config';
 
 const sourceCondition = ['@fena/source'];
 
+// Workspace packages must be transformed by Vite (not loaded by Node from dist/),
+// so the "@fena/source" condition applies and no prior build is needed.
+const sharedResolve = {
+  resolve: { conditions: sourceCondition },
+  ssr: { resolve: { conditions: sourceCondition, externalConditions: sourceCondition } },
+};
+const inlineWorkspace = { server: { deps: { inline: [/@fena\//] } } };
+
 /** Unit tests for pure packages: node env, fast, no I/O. */
 export const unitPreset = (overrides = {}) =>
   mergeConfig(
     defineConfig({
-      resolve: { conditions: sourceCondition },
-      ssr: { resolve: { conditions: sourceCondition } },
+      ...sharedResolve,
       test: {
+        ...inlineWorkspace,
         environment: 'node',
         include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
         exclude: ['**/*.int.test.ts', '**/node_modules/**', '**/dist/**'],
@@ -25,9 +33,9 @@ export const unitPreset = (overrides = {}) =>
 export const integrationPreset = (overrides = {}) =>
   mergeConfig(
     defineConfig({
-      resolve: { conditions: sourceCondition },
-      ssr: { resolve: { conditions: sourceCondition } },
+      ...sharedResolve,
       test: {
+        ...inlineWorkspace,
         environment: 'node',
         include: ['test/**/*.int.test.ts'],
         testTimeout: 30_000,
