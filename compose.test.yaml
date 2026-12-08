@@ -1,0 +1,64 @@
+# Test stack: throwaway Postgres/Redis on tmpfs + a test runner (toolbox image).
+#   docker compose -f compose.test.yaml run --rm test pnpm test       # unit
+#   docker compose -f compose.test.yaml run --rm test pnpm test:int   # integration
+# Own project (no orphan noise in the main stack); reuses the toolbox deps volumes.
+name: fena-test
+
+services:
+  test-postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: fena
+      POSTGRES_PASSWORD: fena
+      POSTGRES_DB: fena_test
+    tmpfs:
+      - /var/lib/postgresql
+    # Durability off: tests are disposable, speed matters.
+    command:
+      ['postgres', '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U fena -d fena_test']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  test-redis:
+    image: redis:8-trixie
+    tmpfs:
+      - /data
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  test:
+    build:
+      context: .
+      dockerfile: infra/docker/toolbox.Dockerfile
+    image: fena-toolbox:dev
+    working_dir: /app
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - pnpm_store:/pnpm/store
+    environment:
+      NODE_ENV: test
+      CI: ${CI:-}
+      DATABASE_URL: postgres://fena:fena@test-postgres:5432/fena_test
+      REDIS_URL: redis://test-redis:6379
+      INTERNAL_API_TOKEN: test-internal-token
+      PAYMENT_TTL_SECONDS: '8'
+      EMAIL_FAILURE_RATE: '0'
+      REFUND_FAILURE_RATE: '0'
+    depends_on:
+      test-postgres: { condition: service_healthy }
+      test-redis: { condition: service_healthy }
+
+volumes:
+  # Same named volumes as the toolbox (created if missing, e.g. in a fresh clone).
+  node_modules:
+    name: fena_node_modules
+  pnpm_store:
+    name: fena_pnpm_store

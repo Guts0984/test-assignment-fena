@@ -1,0 +1,62 @@
+# Hot reload overlay (Compose Watch):
+#   docker compose -f compose.yaml -f compose.dev.yaml watch
+# Source edits are synced into the containers (tsc --watch + node --watch for
+# Nest apps, next dev for web); dependency or shared-package changes rebuild.
+
+x-dev-build: &dev-build
+  context: .
+  dockerfile: Dockerfile
+  target: dev
+
+services:
+  api:
+    build: *dev-build
+    image: fena-api:dev
+    command: ['pnpm', '--filter', '@fena/api', 'dev']
+    environment:
+      NODE_ENV: development
+    develop:
+      watch:
+        - action: sync
+          path: apps/api/src
+          target: /repo/apps/api/src
+        - { action: rebuild, path: pnpm-lock.yaml }
+        - { action: rebuild, path: packages }
+
+  worker:
+    build: *dev-build
+    image: fena-worker:dev
+    command: ['pnpm', '--filter', '@fena/worker', 'dev']
+    healthcheck:
+      test: ['CMD', 'node', 'apps/worker/dist/health/healthcheck.js']
+    environment:
+      NODE_ENV: development
+    develop:
+      watch:
+        - action: sync
+          path: apps/worker/src
+          target: /repo/apps/worker/src
+        - { action: rebuild, path: pnpm-lock.yaml }
+        - { action: rebuild, path: packages }
+
+  web:
+    build: *dev-build
+    image: fena-web:dev
+    command: ['pnpm', '--filter', '@fena/web', 'dev']
+    environment:
+      NODE_ENV: development
+    develop:
+      watch:
+        - action: sync
+          path: apps/web/src
+          target: /repo/apps/web/src
+        - action: sync
+          path: apps/web/public
+          target: /repo/apps/web/public
+        - { action: rebuild, path: pnpm-lock.yaml }
+        - { action: rebuild, path: packages }
+
+  migrate:
+    build: *dev-build
+    image: fena-migrate:dev
+    command: ['pnpm', '--filter', '@fena/db', 'migrate']
