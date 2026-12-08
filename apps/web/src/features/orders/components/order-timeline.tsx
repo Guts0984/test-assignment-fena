@@ -33,10 +33,10 @@ const ICON: Readonly<Record<TimelineIcon, ReactNode>> = {
 };
 
 const DOT: Readonly<Record<BadgeTone, string>> = {
-  success: 'bg-success/12 text-success',
-  warning: 'bg-warning/20 text-amber-700 dark:text-warning',
-  info: 'bg-info/12 text-info',
-  destructive: 'bg-destructive/10 text-destructive',
+  success: 'bg-success/12 text-success-ink',
+  warning: 'bg-warning/20 text-warning-ink',
+  info: 'bg-info/12 text-info-ink',
+  destructive: 'bg-destructive/10 text-destructive-ink',
   muted: 'bg-muted text-muted-foreground',
 };
 

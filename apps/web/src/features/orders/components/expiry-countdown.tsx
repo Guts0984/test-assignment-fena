@@ -6,8 +6,8 @@ import { countdownTone } from '../model/expiry';
 
 const TONE_TEXT = {
   normal: 'text-foreground',
-  warning: 'text-amber-600 dark:text-warning',
-  critical: 'text-destructive',
+  warning: 'text-warning-ink',
+  critical: 'text-destructive-ink',
 } as const;
 const TONE_STROKE = {
   normal: 'stroke-primary',

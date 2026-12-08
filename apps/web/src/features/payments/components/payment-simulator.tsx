@@ -51,7 +51,7 @@ export const PaymentSimulator = ({
       aria-labelledby="pay-title"
     >
       <div className="flex items-center gap-2">
-        <CreditCard className="text-primary size-5" aria-hidden />
+        <CreditCard className="text-primary-ink size-5" aria-hidden />
         <h2 id="pay-title" className="text-lg font-medium">
           Pay for this order
         </h2>
@@ -114,7 +114,7 @@ export const PaymentSimulator = ({
           </Select>
           <Button
             variant="outline"
-            className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive h-10"
+            className="border-destructive/40 text-destructive-ink hover:bg-destructive/10 hover:text-destructive-ink h-10"
             disabled={pay.isPending}
             onClick={() => {
               pay.mutate({ outcome: 'failure', failureReason: reason });

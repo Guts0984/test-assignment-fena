@@ -48,7 +48,7 @@ export const RefundCard = ({
         Request a full refund of {amount}. Items go back to stock; coupons aren’t restored.
       </p>
       {refund.isError && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-destructive-ink text-sm">
           {isApiError(refund.error) && refund.error.code === 'ORDER_NOT_REFUNDABLE'
             ? 'This order can no longer be refunded.'
             : 'The refund could not be requested. Please try again.'}

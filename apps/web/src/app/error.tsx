@@ -12,7 +12,7 @@ const ErrorPage = ({
 }) => (
   <main className="grid min-h-[60dvh] place-items-center px-4">
     <div className="bg-card max-w-md rounded-2xl border p-8 text-center">
-      <TriangleAlert className="text-destructive mx-auto size-8" aria-hidden />
+      <TriangleAlert className="text-destructive-ink mx-auto size-8" aria-hidden />
       <h1 className="mt-4 text-lg font-semibold">Something went wrong</h1>
       <p className="text-muted-foreground mt-1 text-sm">
         Please try again. If it keeps happening, quote the reference below.

@@ -13,7 +13,7 @@ const CheckoutPage = async () => {
       <CheckoutForm
         customer={view.value.customer}
         coupons={view.value.coupons}
-        paymentWindowMinutes={Math.max(1, Math.round(serverEnv().PAYMENT_TTL_SECONDS / 60))}
+        paymentWindowSeconds={serverEnv().PAYMENT_TTL_SECONDS}
       />
     </div>
   );

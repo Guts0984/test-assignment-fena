@@ -89,7 +89,7 @@ export const LoginForm = ({ next }: { readonly next: string | null }) => {
             {...form.register('email')}
           />
           {errors.email !== undefined && (
-            <p className="text-destructive text-xs">Enter a valid email address.</p>
+            <p className="text-destructive-ink text-xs">Enter a valid email address.</p>
           )}
         </div>
 
@@ -118,7 +118,7 @@ export const LoginForm = ({ next }: { readonly next: string | null }) => {
             </Button>
           </div>
           {errors.password !== undefined && (
-            <p className="text-destructive text-xs">Enter your password.</p>
+            <p className="text-destructive-ink text-xs">Enter your password.</p>
           )}
         </div>
 

@@ -54,7 +54,7 @@ export const OrderSummary = ({
                 {l.name} <span className="text-muted-foreground">× {l.quantity}</span>
               </span>
               {l.discountMinor > 0 && (
-                <span className="text-success inline-flex items-center gap-1 text-xs">
+                <span className="text-success-ink inline-flex items-center gap-1 text-xs">
                   <Tag className="size-3" aria-hidden />−{formatMoney(l.discountMinor, currency)}
                 </span>
               )}
@@ -71,14 +71,14 @@ export const OrderSummary = ({
             <span className="inline-flex items-center gap-2">
               Discount
               {applied !== null && (
-                <span className="bg-success/12 text-success rounded-full px-2 py-0.5 font-mono text-xs">
+                <span className="bg-success/12 text-success-ink rounded-full px-2 py-0.5 font-mono text-xs">
                   {applied.code}
                 </span>
               )}
             </span>
           }
           value={`−${formatMoney(quote.discountMinor, currency)}`}
-          className="text-success"
+          className="text-success-ink"
         />
       )}
       <Row

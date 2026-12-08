@@ -46,7 +46,7 @@ export const UserMenu = ({ customer }: { readonly customer: CustomerView }) => {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
           <Avatar className="size-8">
-            <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
+            <AvatarFallback className="bg-primary/15 text-primary-ink text-xs font-semibold">
               {initials(customer.name)}
             </AvatarFallback>
           </Avatar>
