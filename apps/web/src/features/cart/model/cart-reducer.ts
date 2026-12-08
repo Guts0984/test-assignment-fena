@@ -95,3 +95,9 @@ export const cartItems = (
   state: CartState,
 ): readonly { readonly productId: string; readonly quantity: number }[] =>
   state.lines.map((l) => ({ productId: l.productId, quantity: l.quantity }));
+
+/** Line notice for a stock shortfall reported by the quote. */
+export const stockNotice = (available: number): string =>
+  available === 0
+    ? 'Out of stock — remove it to check out'
+    : `Only ${String(available)} available — reduce the quantity to check out`;
