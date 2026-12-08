@@ -9,6 +9,8 @@ const envSchema = z.object({
   APP_ORIGIN: z.url().default('http://localhost:8080'),
   /** Same value the API uses; only shown to the customer ("You'll have 10 minutes to pay"). */
   PAYMENT_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+  /** Demo inbox link on the order page (dev/demo only; unset in production). */
+  MAILPIT_PUBLIC_URL: z.url().optional(),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
     .default('false')

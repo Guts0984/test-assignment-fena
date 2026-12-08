@@ -4,3 +4,4 @@ export * from './pagination.js';
 export * from './catalog.js';
 export * from './coupons.js';
 export * from './orders.js';
+export * from './events.js';

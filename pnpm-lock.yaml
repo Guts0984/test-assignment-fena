@@ -530,6 +530,9 @@ importers:
 
   packages/platform:
     dependencies:
+      '@fena/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@fena/domain':
         specifier: workspace:*
         version: link:../domain

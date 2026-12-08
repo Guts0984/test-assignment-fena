@@ -1,5 +1,5 @@
 import 'server-only';
-import type { ErrorBody, ErrorCode } from '@fena/contracts';
+import { type ErrorBody, type ErrorCode, idempotencyKeySchema } from '@fena/contracts';
 import type { Result } from '@fena/domain';
 import { type NextRequest, NextResponse } from 'next/server';
 import { serverEnv } from '../config/env';
@@ -117,3 +117,25 @@ export const readJson = async <T>(
 
 export const validationFailed = (ctx: BffContext): NextResponse =>
   errorResponse(400, 'VALIDATION_FAILED', 'Please check the highlighted fields', ctx.requestId);
+
+/** Mutations carry one UUID Idempotency-Key per user intent; the BFF forwards it. */
+export const idempotencyKeyOr400 = (
+  req: NextRequest,
+  ctx: BffContext,
+): { readonly key: string } | { readonly response: NextResponse } => {
+  const key = idempotencyKeySchema.safeParse(req.headers.get('idempotency-key'));
+  return key.success
+    ? { key: key.data }
+    : {
+        response: errorResponse(
+          400,
+          'IDEMPOTENCY_KEY_REQUIRED',
+          'Idempotency-Key header (UUID) is required',
+          ctx.requestId,
+        ),
+      };
+};
+
+/** Order ids are UUIDs; anything else is simply not found (no existence leak). */
+export const orderNotFound = (ctx: BffContext): NextResponse =>
+  errorResponse(404, 'ORDER_NOT_FOUND', 'Order not found', ctx.requestId);

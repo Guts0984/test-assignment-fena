@@ -24,6 +24,7 @@
     "@fena/config": "workspace:*"
   },
   "dependencies": {
+    "@fena/contracts": "workspace:*",
     "@fena/domain": "workspace:*",
     "zod": "^4.6.7"
   }
