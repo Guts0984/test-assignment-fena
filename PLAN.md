@@ -162,6 +162,7 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 | @testing-library/react / user-event / jest-dom | ^16.3.3 / ^14.6.14 / ^8.0.0 | |
 | @vitejs/plugin-react / vite-tsconfig-paths / jsdom | ^6.3.1 / ^6.1.1 / ^31.0.1 | |
 | @playwright/test | ^1.65.2 | apps/e2e. |
+| @axe-core/playwright | ^4.14.1 | apps/e2e (dev only): automated WCAG 2.1 AA check of key screens — the a11y target of Block 16 as a regression test. |
 
 ### 3.5 Deprecation blacklist (never use)
 
