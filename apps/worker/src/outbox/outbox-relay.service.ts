@@ -1,4 +1,7 @@
 import {
+  type EmailJob,
+  emailJobId,
+  paymentSucceededPayloadSchema,
   type ExpiryJob,
   expiryJobId,
   orderCreatedPayloadSchema,
@@ -8,6 +11,7 @@ import {
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
+import { EMAIL_ATTEMPTS } from '../email/email.processor.js';
 import { EXPIRY_JOBS } from '../expiry/expiry.processor.js';
 import { ClockService } from '../infra/clock.service.js';
 import { DatabaseService } from '../infra/database.service.js';
@@ -27,6 +31,7 @@ export class OutboxRelayService {
   /** Outbox types this worker knows how to relay; later blocks add routes. */
   private readonly routes: Partial<Record<OutboxType, (row: OutboxRow) => Promise<void>>> = {
     'order.created': (row) => this.scheduleExpiry(row),
+    'payment.succeeded': (row) => this.queueEmail(row),
   };
 
   constructor(
@@ -34,6 +39,7 @@ export class OutboxRelayService {
     private readonly outbox: OutboxRepository,
     private readonly clock: ClockService,
     @InjectQueue(QUEUES.orderExpiry) private readonly expiryQueue: Queue<ExpiryJob>,
+    @InjectQueue(QUEUES.email) private readonly emailQueue: Queue<EmailJob>,
   ) {}
 
   /** Relays one batch; returns how many rows were dispatched. */
@@ -75,5 +81,29 @@ export class OutboxRelayService {
         removeOnFail: 1000,
       },
     );
+  }
+
+  /** Shared by payment.succeeded and (Block 10) refund.completed. */
+  async enqueueEmail(notificationId: string): Promise<void> {
+    await this.emailQueue.add(
+      'send',
+      { notificationId },
+      {
+        jobId: emailJobId(notificationId),
+        attempts: EMAIL_ATTEMPTS,
+        backoff: { type: 'custom' },
+        removeOnComplete: { age: 86_400, count: 1000 },
+        removeOnFail: { age: 604_800 },
+      },
+    );
+  }
+
+  private async queueEmail(row: OutboxRow): Promise<void> {
+    const parsed = paymentSucceededPayloadSchema.safeParse(row.payload);
+    if (!parsed.success) {
+      this.logger.error({ outboxId: row.id }, 'invalid payment.succeeded payload, skipped');
+      return;
+    }
+    await this.enqueueEmail(parsed.data.emailNotificationId);
   }
 }

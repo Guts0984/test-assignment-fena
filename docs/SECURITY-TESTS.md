@@ -50,6 +50,17 @@ Adversarial tests run against the real Nest app with real Postgres and Redis (`c
 
 Mutation check: removing both stock guards (the domain shortfall check and the conditional `UPDATE`) made 3 tests fail; removing the idempotency-key claim made 3 tests fail. Removing only one stock guard does not fail any test, because the other guard still holds (defence in depth).
 
+## Payments & email (Block 9): `apps/api/test/payments.int.test.ts`, `apps/worker/test/email.int.test.ts`
+
+| Attack / failure | Expected | Actual | Status |
+|--------|----------|--------|--------|
+| 5 parallel successful payments for one order (different keys) | Exactly one 200, four 409, one attempt row | as expected | ✅ |
+| Paying at/after `expires_at` before the expiry job ran | 409 `ORDER_EXPIRED` (checked in SQL too) | 409 | ✅ |
+| Paying someone else's order | 404 | 404 | ✅ |
+| Replaying the payment key / reusing it with another body | Same result, no second attempt / 422 | as expected | ✅ |
+| SMTP failing (simulated) | Payment unaffected; retries recorded; DLQ after the last attempt | as expected | ✅ |
+| Duplicate email job | One email (Message-ID = notification id, `sent` rows skipped) | one | ✅ |
+
 Redis-down behaviour: login fails closed (500 → the BFF shows a generic error), because Redis holds both sessions and counters. Accepted for this scope.
 
 ## Mutation check

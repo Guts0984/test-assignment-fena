@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 import { type Env, validateEnv } from './config/env.schema.js';
+import { EmailModule } from './email/email.module.js';
 import { ExpiryModule } from './expiry/expiry.module.js';
 import { HeartbeatService } from './heartbeat/heartbeat.service.js';
 import { InfraModule } from './infra/infra.module.js';
@@ -29,6 +30,7 @@ import { SchedulingModule } from './scheduling/scheduling.module.js';
     InfraModule,
     OutboxModule,
     ExpiryModule,
+    EmailModule,
     MaintenanceModule,
     SchedulingModule,
   ],

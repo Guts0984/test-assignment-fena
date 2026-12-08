@@ -24,6 +24,8 @@ import { RedisService } from './redis.service.js';
       { name: QUEUES.outbox },
       { name: QUEUES.orderExpiry },
       { name: QUEUES.maintenance },
+      { name: QUEUES.email },
+      { name: QUEUES.emailDlq },
     ),
   ],
   providers: [DatabaseService, RedisService, ClockService, EventsPublisher],

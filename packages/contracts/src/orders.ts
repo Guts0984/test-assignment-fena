@@ -166,3 +166,13 @@ export const orderDetailSchema = orderSummarySchema.extend({
   serverTime: isoDate,
 });
 export type OrderDetail = z.infer<typeof orderDetailSchema>;
+
+/** Simulated payment [R-PAY-1]: the customer picks the outcome. */
+export const payRequestSchema = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('success') }),
+  z.object({
+    outcome: z.literal('failure'),
+    failureReason: z.enum(PAYMENT_FAILURE_REASONS).default('card_declined'),
+  }),
+]);
+export type PayRequest = z.infer<typeof payRequestSchema>;

@@ -124,7 +124,7 @@ describe('worker: outbox relay, expiry, maintenance', () => {
       );
       // An unrouted type (handled by a later block) stays pending.
       await t.db.db.insert(outbox).values({
-        type: 'payment.succeeded',
+        type: 'refund.requested',
         aggregateId: ids[0] ?? '',
         payload: {},
       });
@@ -137,7 +137,7 @@ describe('worker: outbox relay, expiry, maintenance', () => {
       expect(
         rows.filter((r) => r.type === 'order.created').every((r) => r.status === 'dispatched'),
       ).toBe(true);
-      expect(rows.find((r) => r.type === 'payment.succeeded')?.status).toBe('pending');
+      expect(rows.find((r) => r.type === 'refund.requested')?.status).toBe('pending');
 
       expect(await queue.getDelayedCount()).toBe(30);
       const job = await queue.getJob(expiryJobId(ids[0] ?? ''));
