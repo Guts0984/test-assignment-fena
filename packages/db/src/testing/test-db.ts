@@ -19,8 +19,11 @@ const adminUrl = (): string => {
   return url;
 };
 
-const runAdmin = async (statements: readonly string[]): Promise<void> => {
-  const client = new pg.Client({ connectionString: adminUrl() });
+const runAdmin = async (
+  statements: readonly string[],
+  connectionString: string = adminUrl(),
+): Promise<void> => {
+  const client = new pg.Client({ connectionString });
   await client.connect();
   try {
     for (const statement of statements) {
@@ -50,15 +53,17 @@ export type TestDb = DbHandle & { readonly url: string; readonly drop: () => Pro
 /** A fresh migrated database cloned from the template. Call `drop()` in afterAll. */
 export const createTestDb = async (): Promise<TestDb> => {
   const name = `test_${randomUUID().replaceAll('-', '')}`;
-  await runAdmin([`CREATE DATABASE ${name} TEMPLATE ${TEMPLATE_DB}`]);
-  const url = withDatabase(adminUrl(), name);
+  // Captured now: callers may repoint DATABASE_URL at the clone afterwards.
+  const admin = adminUrl();
+  await runAdmin([`CREATE DATABASE ${name} TEMPLATE ${TEMPLATE_DB}`], admin);
+  const url = withDatabase(admin, name);
   const handle = createDb(url, { max: 5 });
   return {
     ...handle,
     url,
     drop: async () => {
       await handle.close();
-      await runAdmin([`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`]);
+      await runAdmin([`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`], admin);
     },
   };
 };
@@ -66,15 +71,16 @@ export const createTestDb = async (): Promise<TestDb> => {
 /** A fresh, completely empty database (no migrations) — for migration tests. */
 export const createEmptyDb = async (): Promise<TestDb> => {
   const name = `empty_${randomUUID().replaceAll('-', '')}`;
-  await runAdmin([`CREATE DATABASE ${name}`]);
-  const url = withDatabase(adminUrl(), name);
+  const admin = adminUrl();
+  await runAdmin([`CREATE DATABASE ${name}`], admin);
+  const url = withDatabase(admin, name);
   const handle = createDb(url, { max: 2 });
   return {
     ...handle,
     url,
     drop: async () => {
       await handle.close();
-      await runAdmin([`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`]);
+      await runAdmin([`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`], admin);
     },
   };
 };

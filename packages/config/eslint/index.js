@@ -131,6 +131,8 @@ export const createConfig = ({
           rules: {
             // Nest idioms: empty decorated module classes, static mappers.
             '@typescript-eslint/no-extraneous-class': 'off',
+            // Nest option types are classes (e.g. NestApplicationContextOptions); literals are the documented usage.
+            '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
           },
         }
       : {},
@@ -149,6 +151,8 @@ export const createConfig = ({
         'functional/no-let': 'off',
         '@typescript-eslint/no-unsafe-assignment': 'off',
         '@typescript-eslint/no-unsafe-member-access': 'off',
+        '@typescript-eslint/no-unsafe-call': 'off',
+        '@typescript-eslint/no-unsafe-argument': 'off',
       },
     },
     {

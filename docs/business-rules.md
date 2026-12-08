@@ -143,3 +143,4 @@ Append here whenever a gap in the PDF is filled. Format: `A<n> — decision — 
 - A15 — Next.js acts as BFF; Orders API is internal-only — keeps tokens/secrets server-side and lets the UI get screen-shaped data.
 - A16 — The payment deadline is exclusive: an order is expired at `now >= expires_at` (a payment at exactly `expires_at` loses; matches the SQL guards `expires_at > now()` for pay / `<= now()` for expire).
 - A17 — Coupon rejection precedence: not found/foreign → already used → expired → not applicable (a used coupon reports "used" even if also expired). Quotes report a rejected coupon with its reason and price without it; order creation fails with that code.
+- A18 — Order-shape problems (no items, >20 distinct products, quantity outside 1–20 after merging duplicates) return `INVALID_ORDER_ITEMS` (422) from the domain, distinct from schema-level `VALIDATION_FAILED` (400), so the UI can explain the business limit.
