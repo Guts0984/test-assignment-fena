@@ -80,13 +80,13 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 
 | Component | Version | Notes |
 |---|---|---|
-| Node.js | **26 LTS** ("Lithium") | Image `node:26-alpine`; `.nvmrc` = `26` (Docker images + CI); `"engines": { "node": ">=24" }`: Node 24 LTS also accepted, no hard 26 requirement. |
+| Node.js | **24 LTS** | Image `node:24-alpine`; `.nvmrc` = `24` (Docker images + CI); `"engines": { "node": ">=24" }`. (Changed from 26 at the owner's request.) |
 | pnpm | **^12.26.0** | Corepack was removed from Node ≥25 → install with `npm i -g pnpm@12` in Dockerfiles; `"engines": { "pnpm": ">=12.26.0 <13" }`. (`packageManager` field requires an exact version, so we don't use it; Turborepo's workspace detection is satisfied by `"devEngines": { "packageManager": { "name": "pnpm", "version": "^12.0.0", "onFail": "warn" } }`: any pnpm 12 is fine (same lockfile format), so a mismatch only warns.) pnpm ≥11 reads only auth/registry keys from `.npmrc` → `savePrefix: '^'` and `engineStrict: true` live in `pnpm-workspace.yaml`. |
 | PostgreSQL | **18** (≥18.7) | `postgres:18-alpine` — minor releases are bug/security only, auto-picked. PG 19 GA'd 2026-11-19 — too fresh for drizzle-kit 0.31 support; stay on 18. PG18 gives native `uuidv7()`. |
 | Redis | **8** (≥8.10.3) | `redis:8-trixie` (AOF on). |
 | nginx | **1.30** stable (≥1.30.4) | `nginx:1.30-alpine` — nginx versions by branch: 1.30 = stable branch (patches only); odd minors are mainline, so `1.30` is the correct "major". Upstream `resolve` + `resolver 127.0.0.11` for Docker DNS round-robin over API replicas. |
 | Mailpit | **1** (≥1.34.0) | `axllent/mailpit:v1` (≥1.34.0 contains the SMTP crash security fix). |
-| Playwright browsers | follow `@playwright/test` | E2E image = `node:26` base + `pnpm exec playwright install --with-deps chromium` at build time, so browsers always match whatever `^1.65.2` resolved to in the lockfile (the official `mcr…/playwright:vX.Y.Z` image would force an exact pin). |
+| Playwright browsers | follow `@playwright/test` | E2E image = `node:24` base + `pnpm exec playwright install --with-deps chromium` at build time, so browsers always match whatever `^1.65.2` resolved to in the lockfile (the official `mcr…/playwright:vX.Y.Z` image would force an exact pin). |
 | GitHub Actions | major tags `@vX` | Resolve latest major in Block 0 with `gh api repos/<owner>/<action>/releases/latest` (checkout, setup-node, pnpm/action-setup, upload-artifact, cache). |
 
 ### 3.2 Shared / tooling (root & packages)
@@ -111,7 +111,7 @@ Assessment deliverables (PDF §8) all land in `README.md` + `docs/`: setup, arch
 | vite | ^8.4.2 | Peer of vitest for web tests. |
 | @faker-js/faker | ^10.6.0 | Test data builders only. |
 | tsx | ^4.23.15 | Scripts (seed, migrate in dev). |
-| @types/node | ^26.6.11 | Match Node 26. |
+| @types/node | ^24.19.4 | Match Node 24. |
 
 ### 3.3 Backend (apps/api, apps/worker, packages/db)
 
