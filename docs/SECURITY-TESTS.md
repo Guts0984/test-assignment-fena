@@ -34,6 +34,22 @@ Adversarial tests run against the real Nest app with real Postgres and Redis (`c
 | Reading another customer's coupons | Only own coupons returned (`/me/coupons` takes no id) | own only | ✅ |
 | Price-list leak (the other currency's price in the payload) | Only the customer-currency price is returned | as expected | ✅ |
 
+## Orders (Block 7): `apps/api/test/orders.int.test.ts`
+
+| Attack | Expected | Actual | Status |
+|--------|----------|--------|--------|
+| 10 parallel orders for the last 3 units | Exactly 3 × 201, 7 × 409, stock 0, 3 units sold | as expected | ✅ |
+| Parallel orders locking the same products in opposite order | No deadlock (ids locked in ascending order) | 8 × 201 | ✅ |
+| Same `Idempotency-Key` sent 6× in parallel | One order, every response has the same id | as expected | ✅ |
+| Same key, different body | 422 `IDEMPOTENCY_KEY_REUSED` | 422 | ✅ |
+| Reading another customer's order (valid, random and SQL-ish ids) | 404 `ORDER_NOT_FOUND`, never 403 | 404 | ✅ |
+| Using another customer's coupon code | `COUPON_NOT_FOUND` (no existence leak) | 422 | ✅ |
+| Ordering with another customer's email | `EMAIL_MISMATCH` | 422 | ✅ |
+| Mass assignment (`totalMinor`, `paymentStatus`, `customerId` in the body) | Ignored; totals computed by the domain | ignored | ✅ |
+| Partial order (one line out of stock) | Nothing reserved, no order | as expected | ✅ |
+
+Mutation check: removing both stock guards (the domain shortfall check and the conditional `UPDATE`) made 3 tests fail; removing the idempotency-key claim made 3 tests fail. Removing only one stock guard does not fail any test, because the other guard still holds (defence in depth).
+
 Redis-down behaviour: login fails closed (500 → the BFF shows a generic error), because Redis holds both sessions and counters. Accepted for this scope.
 
 ## Mutation check

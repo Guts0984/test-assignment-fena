@@ -93,6 +93,10 @@ export const transition = (
 /** The `from` statuses of an event — used to build conditional UPDATE … WHERE clauses. */
 export const allowedFrom = (event: OrderEvent): readonly OrderState[] => TRANSITIONS[event].from;
 
+/** Payment deadline [R-EXP-1]: `createdAt + PAYMENT_TTL_SECONDS`. */
+export const expiresAtFor = (createdAt: Date, ttlSeconds: number): Date =>
+  new Date(createdAt.getTime() + ttlSeconds * 1000);
+
 /** Unpaid orders expire at `expiresAt`; inclusive so a payment at that instant loses [R-EXP-1]. */
 export const isExpired = (expiresAt: Date, now: Date): boolean =>
   now.getTime() >= expiresAt.getTime();

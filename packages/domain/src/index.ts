@@ -8,3 +8,4 @@ export * from './coupons.js';
 export * from './errors.js';
 export * from './pricing.js';
 export * from './order-state.js';
+export * from './identity.js';

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { aProduct } from '../test/builders.js';
-import { availabilityOf, canReserve, catalogEntry, isPurchasable, priceFor } from './catalog.js';
+import {
+  availabilityOf,
+  canReserve,
+  catalogEntry,
+  isPurchasable,
+  priceFor,
+  stockShortfalls,
+} from './catalog.js';
+import { productId } from './ids.js';
 
 describe('priceFor [R-PRICE-2]', () => {
   it('picks the price list entry of the customer currency', () => {
@@ -107,5 +115,31 @@ describe('catalogEntry [R-PRICE-2, R-VAT-1, R-STOCK-1]', () => {
   ])('remaining for stock $inStock (backorder $backorder) → $remaining', (c) => {
     const p = aProduct({ inStock: c.inStock, allowSellingWhenOutOfStock: c.backorder });
     expect(catalogEntry(p, { currency: 'GBP', deliveryCountry: 'GB' }).remaining).toBe(c.remaining);
+  });
+});
+
+describe('stockShortfalls [R-STOCK-2]', () => {
+  const a = aProduct({ id: productId('prd_a'), inStock: 3 });
+  const b = aProduct({ id: productId('prd_b'), inStock: -2, allowSellingWhenOutOfStock: true });
+  const c = aProduct({ id: productId('prd_c'), inStock: 0 });
+
+  it('reports only lines that cannot be reserved, with what is available', () => {
+    expect(
+      stockShortfalls(
+        [a, b, c],
+        [
+          { productId: a.id, quantity: 3 },
+          { productId: b.id, quantity: 20 },
+          { productId: c.id, quantity: 1 },
+        ],
+      ),
+    ).toEqual([{ productId: c.id, requested: 1, available: 0 }]);
+    expect(stockShortfalls([a], [{ productId: a.id, quantity: 4 }])).toEqual([
+      { productId: a.id, requested: 4, available: 3 },
+    ]);
+  });
+
+  it('ignores unknown products (reported as PRODUCT_NOT_FOUND by pricing)', () => {
+    expect(stockShortfalls([], [{ productId: a.id, quantity: 1 }])).toEqual([]);
   });
 });

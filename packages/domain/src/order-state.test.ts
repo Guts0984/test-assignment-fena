@@ -12,6 +12,7 @@ import {
   transition,
   type OrderEvent,
   type OrderState,
+  expiresAtFor,
 } from './order-state.js';
 
 const s = (
@@ -159,5 +160,13 @@ describe('formatOrderNumber [R-ORD-2]', () => {
     { n: 1234567, expected: 'FN-1234567' },
   ])('$n → $expected', ({ n, expected }) => {
     expect(formatOrderNumber(n)).toBe(expected);
+  });
+});
+
+describe('expiresAtFor [R-EXP-1]', () => {
+  it('adds the payment TTL to the creation time', () => {
+    expect(expiresAtFor(new Date('2026-01-01T10:00:00Z'), 600).toISOString()).toBe(
+      '2026-01-01T10:10:00.000Z',
+    );
   });
 });
