@@ -1,5 +1,6 @@
-import type { Minor } from './money.js';
-import type { Currency, ProductCategory } from './market.js';
+import { basisPointsOf, type Minor } from './money.js';
+import type { Currency, DeliveryCountry, ProductCategory } from './market.js';
+import { vatRateBp } from './vat.js';
 import type { ProductId } from './ids.js';
 
 export type Product = {
@@ -12,8 +13,14 @@ export type Product = {
   readonly priceEurMinor: Minor | null;
 };
 
-export type Availability =
-  'available' | 'low_stock' | 'backorder' | 'out_of_stock' | 'not_sold_in_currency';
+export const AVAILABILITIES = [
+  'available',
+  'low_stock',
+  'backorder',
+  'out_of_stock',
+  'not_sold_in_currency',
+] as const;
+export type Availability = (typeof AVAILABILITIES)[number];
 
 export const LOW_STOCK_THRESHOLD = 5;
 
@@ -35,3 +42,37 @@ export const canReserve = (product: Product, quantity: number): boolean =>
 
 export const isPurchasable = (availability: Availability): boolean =>
   availability !== 'out_of_stock' && availability !== 'not_sold_in_currency';
+
+export type Market = { readonly currency: Currency; readonly deliveryCountry: DeliveryCountry };
+
+export type CatalogEntry = {
+  readonly unitPriceMinor: Minor | null;
+  /** Indicative unit price incl. VAT; order totals apply VAT per line after discounts. */
+  readonly unitPriceInclVatMinor: Minor | null;
+  readonly availability: Availability;
+  /** Units the customer can buy now: null = unbounded (backorder) or not sold. */
+  readonly remaining: number | null;
+};
+
+/**
+ * What one customer sees for a product: price in their currency, VAT of their delivery
+ * country, availability label [R-PRICE-2, R-VAT-1, R-STOCK-1] (assumption A20).
+ */
+export const catalogEntry = (product: Product, market: Market): CatalogEntry => {
+  const unitPriceMinor = priceFor(product, market.currency);
+  const availability = availabilityOf(product, market.currency);
+  return {
+    unitPriceMinor,
+    unitPriceInclVatMinor:
+      unitPriceMinor === null
+        ? null
+        : unitPriceMinor + basisPointsOf(unitPriceMinor, vatRateBp(market.deliveryCountry)),
+    availability,
+    remaining:
+      availability === 'available' || availability === 'low_stock'
+        ? product.inStock
+        : availability === 'out_of_stock'
+          ? 0
+          : null,
+  };
+};
