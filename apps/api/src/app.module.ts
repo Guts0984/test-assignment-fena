@@ -16,6 +16,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
 import { IdempotencyModule } from './infra/idempotency/idempotency.module.js';
 import { SessionGuard } from './modules/auth/session.guard.js';
 import { OutboxModule } from './infra/outbox/outbox.module.js';
@@ -73,6 +74,7 @@ const requestId = (req: IncomingMessage, res: ServerResponse): string => {
     CatalogModule,
     CouponsModule,
     OrdersModule,
+    PaymentsModule,
   ],
   providers: [
     // Order matters: BFF trust first, then the customer session.

@@ -10,6 +10,6 @@ import { OrdersService } from './orders.service.js';
   imports: [CatalogModule, CouponsModule, CustomersModule],
   controllers: [OrdersController],
   providers: [OrdersService, OrdersRepository],
-  exports: [OrdersRepository],
+  exports: [OrdersRepository, OrdersService],
 })
 export class OrdersModule {}

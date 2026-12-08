@@ -13,6 +13,12 @@ export const envSchema = z.object({
   OUTBOX_RELAY_EVERY_MS: int(1000),
   EXPIRY_SWEEP_EVERY_MS: int(30_000),
   IDEMPOTENCY_TTL_HOURS: int(24),
+  APP_ORIGIN: z.url().default('http://localhost:8080'),
+  SMTP_HOST: z.string().min(1).default('mailpit'),
+  SMTP_PORT: int(1025),
+  EMAIL_FROM: z.string().min(3).default('Fena Shop <orders@fena.local>'),
+  /** Probability (0–1) of a simulated transient SMTP failure (demo retries / DLQ). */
+  EMAIL_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -8,10 +8,23 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { ClockService } from '../../src/infra/clock.service.js';
 import { FakeClock } from './fake-clock.js';
 
+/** In-memory SMTP: records what would have been sent. */
+export class FakeMail {
+  readonly sent: { messageId: string; to: string; subject: string; text: string }[] = [];
+
+  send(mail: { messageId: string; to: string; subject: string; text: string }): Promise<void> {
+    this.sent.push(mail);
+    return Promise.resolve();
+  }
+}
+
 export type WorkerTestApp = {
   readonly app: TestingModule;
   readonly db: TestDb;
   readonly clock: FakeClock;
+  readonly mail: FakeMail;
+  /** Number of upcoming send attempts that fail (deterministic stand-in for EMAIL_FAILURE_RATE). */
+  readonly failures: { failNext: number };
   readonly insertOrder: (input: {
     readonly customerId?: string;
     readonly paymentStatus?: 'awaiting_payment' | 'failed' | 'paid';
@@ -34,8 +47,22 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
   const { MaintenanceProcessor } = await import('../../src/maintenance/maintenance.processor.js');
   const { SchedulersService } = await import('../../src/scheduling/schedulers.service.js');
   const { HeartbeatService } = await import('../../src/heartbeat/heartbeat.service.js');
+  const { EmailProcessor } = await import('../../src/email/email.processor.js');
+  const { MailTransportService } = await import('../../src/email/mail-transport.service.js');
+  const { FailureSimulator } = await import('../../src/email/failure-simulator.service.js');
 
   const clock = new FakeClock();
+  const mail = new FakeMail();
+  const failures = {
+    failNext: 0,
+    shouldFail(): boolean {
+      if (this.failNext > 0) {
+        this.failNext -= 1;
+        return true;
+      }
+      return false;
+    },
+  };
   const app = await Test.createTestingModule({ imports: [WorkerModule] })
     .overrideProvider(ClockService)
     .useValue(clock)
@@ -49,6 +76,12 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
     .useValue({})
     .overrideProvider(HeartbeatService)
     .useValue({})
+    .overrideProvider(EmailProcessor)
+    .useValue({})
+    .overrideProvider(MailTransportService)
+    .useValue(mail)
+    .overrideProvider(FailureSimulator)
+    .useValue(failures)
     .compile();
   await app.init();
 
@@ -56,6 +89,8 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
     app,
     db,
     clock,
+    mail,
+    failures,
     insertOrder: async (input) => {
       const [row] = await db.db
         .insert(orders)

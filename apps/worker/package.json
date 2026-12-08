@@ -11,7 +11,8 @@
     "healthcheck": "node dist/health/healthcheck.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:int": "vitest run --config vitest.int.config.ts"
+    "test:int": "vitest run --config vitest.int.config.ts",
+    "dlq:replay": "node dist/scripts/dlq-replay.js"
   },
   "dependencies": {
     "@fena/db": "workspace:*",
@@ -25,6 +26,7 @@
     "drizzle-orm": "^0.45.4",
     "ioredis": "^6.1.1",
     "nestjs-pino": "^5.3.2",
+    "nodemailer": "^10.6.4",
     "pino": "^10.4.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -34,6 +36,7 @@
     "@fena/config": "workspace:*",
     "@nestjs/testing": "^12.6.3",
     "@swc/core": "^1.16.30",
+    "@types/nodemailer": "^8.0.2",
     "unplugin-swc": "^2.0.0"
   },
   "files": [
