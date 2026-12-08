@@ -1,6 +1,5 @@
 'use client';
 
-import type { StockWarning } from '@fena/contracts';
 import { formatMoney } from '@fena/domain';
 import { Trash2 } from 'lucide-react';
 import { ProductArt } from '@/shared/components/product-art';
@@ -10,12 +9,13 @@ import { QuantityStepper } from './quantity-stepper';
 
 export const CartLine = ({
   line,
-  warning,
+  notice,
   onQuantity,
   onRemove,
 }: {
   readonly line: Line;
-  readonly warning: StockWarning | undefined;
+  /** Problem with this line (stock shortfall, no longer sold); shown under it. */
+  readonly notice: string | undefined;
   readonly onQuantity: (quantity: number) => void;
   readonly onRemove: () => void;
 }) => (
@@ -56,9 +56,9 @@ export const CartLine = ({
           {formatMoney(line.unitPriceMinor * line.quantity, line.currency)}
         </p>
       </div>
-      {warning !== undefined && (
+      {notice !== undefined && (
         <p role="alert" className="text-destructive mt-2 text-xs">
-          Only {warning.available} available — reduce the quantity to check out.
+          {notice}
         </p>
       )}
     </div>

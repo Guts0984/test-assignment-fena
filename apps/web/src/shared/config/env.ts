@@ -7,6 +7,8 @@ const envSchema = z.object({
   INTERNAL_API_TOKEN: z.string().min(16),
   /** Public origin, used for the CSRF Origin check. */
   APP_ORIGIN: z.url().default('http://localhost:8080'),
+  /** Same value the API uses; only shown to the customer ("You'll have 10 minutes to pay"). */
+  PAYMENT_TTL_SECONDS: z.coerce.number().int().positive().default(600),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
     .default('false')

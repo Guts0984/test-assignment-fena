@@ -19,7 +19,7 @@ import {
 } from '@/shared/ui/sheet';
 import { useQuote } from '../api/quote';
 import { useCart } from '../hooks/use-cart';
-import { cartItems } from '../model/cart-reducer';
+import { cartItems, stockNotice } from '../model/cart-reducer';
 import { CartLine } from './cart-line';
 
 const Row = ({
@@ -44,7 +44,10 @@ export const CartDrawer = () => {
   const items = cartItems(cart.state);
   const quote = useQuote({ items: [...items] }, { enabled: cart.isOpen });
   const q = items.length > 0 ? quote.data : undefined;
-  const warningFor = (productId: string) => q?.warnings.find((w) => w.productId === productId);
+  const noticeFor = (productId: string): string | undefined => {
+    const w = q?.warnings.find((x) => x.productId === productId);
+    return w === undefined ? undefined : stockNotice(w.available);
+  };
 
   const removeLine = (productId: string) => {
     const index = cart.state.lines.findIndex((l) => l.productId === productId);
@@ -111,7 +114,7 @@ export const CartDrawer = () => {
                   <CartLine
                     key={line.productId}
                     line={line}
-                    warning={warningFor(line.productId)}
+                    notice={noticeFor(line.productId)}
                     onQuantity={(n) => {
                       cart.setQuantity(line.productId, n);
                     }}
