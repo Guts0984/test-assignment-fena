@@ -76,3 +76,31 @@ export const catalogEntry = (product: Product, market: Market): CatalogEntry => 
           : null,
   };
 };
+
+export type StockShortfall = {
+  readonly productId: ProductId;
+  readonly requested: number;
+  /** Units that could be reserved now (never negative). */
+  readonly available: number;
+};
+
+/**
+ * Lines that cannot be reserved right now [R-STOCK-2]. Used as soft warnings in the
+ * quote and, on rows locked FOR UPDATE, as the creation-time check.
+ */
+export const stockShortfalls = (
+  products: readonly Product[],
+  items: readonly { readonly productId: ProductId; readonly quantity: number }[],
+): readonly StockShortfall[] =>
+  items.flatMap((item) => {
+    const product = products.find((p) => p.id === item.productId);
+    return product === undefined || canReserve(product, item.quantity)
+      ? []
+      : [
+          {
+            productId: item.productId,
+            requested: item.quantity,
+            available: Math.max(product.inStock, 0),
+          },
+        ];
+  });

@@ -1,6 +1,7 @@
 import { type Executor, products } from '@fena/db';
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import type { Tx } from '@fena/db';
 import { escapeLike } from '../../common/pagination/cursor.js';
 import { DatabaseService } from '../../infra/database/database.service.js';
 
@@ -44,5 +45,45 @@ export class ProductsRepository {
   async findById(id: string, tx: Executor = this.database.db): Promise<ProductRow | null> {
     const [row] = await tx.select().from(products).where(eq(products.id, id)).limit(1);
     return row ?? null;
+  }
+
+  async findByIds(ids: readonly string[], tx: Executor = this.database.db): Promise<ProductRow[]> {
+    if (ids.length === 0) return [];
+    return tx
+      .select()
+      .from(products)
+      .where(inArray(products.id, [...ids]));
+  }
+
+  /** Row locks in ascending id order, so concurrent orders never deadlock [R-STOCK-4]. */
+  async lockByIds(ids: readonly string[], tx: Tx): Promise<ProductRow[]> {
+    if (ids.length === 0) return [];
+    return tx
+      .select()
+      .from(products)
+      .where(inArray(products.id, [...ids]))
+      .orderBy(asc(products.id))
+      .for('update');
+  }
+
+  /**
+   * Atomic conditional decrement [R-STOCK-2]: false if the stock isn't there (and the
+   * product isn't backorderable). The DB CHECK constraint backs this up.
+   */
+  async reserve(id: string, quantity: number, tx: Tx): Promise<boolean> {
+    const rows = await tx
+      .update(products)
+      .set({ inStock: sql`${products.inStock} - ${quantity}`, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(products.id, id),
+          or(
+            sql`${products.inStock} >= ${quantity}`,
+            eq(products.allowSellingWhenOutOfStock, true),
+          ),
+        ),
+      )
+      .returning({ id: products.id });
+    return rows.length === 1;
   }
 }

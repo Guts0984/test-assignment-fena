@@ -15,6 +15,8 @@ import { HealthModule } from './infra/health/health.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
+import { OrdersModule } from './modules/orders/orders.module.js';
+import { IdempotencyModule } from './infra/idempotency/idempotency.module.js';
 import { SessionGuard } from './modules/auth/session.guard.js';
 import { OutboxModule } from './infra/outbox/outbox.module.js';
 import { QueueModule } from './infra/queue/queue.module.js';
@@ -64,11 +66,13 @@ const requestId = (req: IncomingMessage, res: ServerResponse): string => {
     RedisModule,
     QueueModule,
     OutboxModule,
+    IdempotencyModule,
     EventsModule,
     HealthModule,
     AuthModule,
     CatalogModule,
     CouponsModule,
+    OrdersModule,
   ],
   providers: [
     // Order matters: BFF trust first, then the customer session.

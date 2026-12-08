@@ -71,13 +71,13 @@ type CouponView = { code; discountPercentage; category; status: "available" | "e
 type QuoteLine = { productId; name; category; unitPriceMinor; quantity; netMinor; discountMinor; vatMinor; totalMinor; couponApplied: boolean };
 type Quote = { currency; deliveryCountry; vatRateBp; lines: QuoteLine[]; subtotalMinor; discountMinor; vatMinor; totalMinor;
   coupon: null | { code; discountPercentage; category; status: "applied" } | { code; status: "rejected"; reason: CouponErrorCode };
-  warnings: Array<{ code: "INSUFFICIENT_STOCK"; productId; available }> };
+  warnings: Array<{ code: "INSUFFICIENT_STOCK"; productId; requested; available }> };
 type OrderSummary = { id; number: "FN-000123"; orderStatus; paymentStatus; currency; totalMinor; itemCount; createdAt; expiresAt };
 type OrderDetail = OrderSummary & { email; deliveryCountry; vatRateBp; coupon: {...} | null; lines: QuoteLine[];
   subtotalMinor; discountMinor; vatMinor; paidAt; expiredAt; refundedAt;
   actions: { canPay: boolean; canRefund: boolean };        // computed by domain, UI trusts it
   paymentAttempts: Array<{ id; outcome; failureReason; createdAt }>;
-  email: { status: EmailStatus; attempts: number; lastError: string | null } | null;
+  emailNotification: { status: EmailStatus; attempts: number; lastError: string | null } | null;  // A21
   timeline: Array<{ id; type; createdAt; data }>; serverTime };
 ```
 

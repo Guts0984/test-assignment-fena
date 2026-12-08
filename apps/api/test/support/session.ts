@@ -18,5 +18,13 @@ export const signIn = async (t: TestApp, email: string) => {
     token,
     get: (path: string) =>
       t.api().get(path).set('X-Client-Ip', ip).set('Authorization', `Session ${token}`),
+    post: (path: string, body: object, headers: Readonly<Record<string, string>> = {}) =>
+      t
+        .api()
+        .post(path)
+        .set('X-Client-Ip', ip)
+        .set('Authorization', `Session ${token}`)
+        .set(headers)
+        .send(body),
   };
 };

@@ -6,6 +6,8 @@ export type CouponErrorCode =
   'COUPON_NOT_FOUND' | 'COUPON_EXPIRED' | 'COUPON_ALREADY_USED' | 'COUPON_NOT_APPLICABLE';
 
 export type DomainError =
+  | { readonly code: 'CUSTOMER_NOT_FOUND'; readonly details?: undefined }
+  | { readonly code: 'EMAIL_MISMATCH'; readonly details?: undefined }
   | { readonly code: 'INVALID_ORDER_ITEMS'; readonly details: { readonly reason: string } }
   | {
       readonly code: 'PRODUCT_NOT_FOUND';

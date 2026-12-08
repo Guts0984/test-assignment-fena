@@ -3,3 +3,4 @@ export * from './auth.js';
 export * from './pagination.js';
 export * from './catalog.js';
 export * from './coupons.js';
+export * from './orders.js';
