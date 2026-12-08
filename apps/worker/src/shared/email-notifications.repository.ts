@@ -2,10 +2,7 @@ import { emailNotifications, type Executor, orderItems, orders, type Tx } from '
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { DatabaseService } from '../infra/database.service.js';
-
-export type EmailNotificationRow = typeof emailNotifications.$inferSelect;
-export type OrderRow = typeof orders.$inferSelect;
-export type OrderItemRow = typeof orderItems.$inferSelect;
+import type { OrderRow } from './orders.repository.js';
 
 @Injectable()
 export class EmailNotificationsRepository {
@@ -57,11 +54,17 @@ export class EmailNotificationsRepository {
       .where(eq(emailNotifications.id, id));
   }
 
-  /** DLQ replay: back to queued so the UI shows it is being retried again. */
-  async requeue(id: string, now: Date): Promise<void> {
-    await this.database.db
-      .update(emailNotifications)
-      .set({ status: 'queued', updatedAt: now })
-      .where(eq(emailNotifications.id, id));
+  async create(
+    tx: Tx,
+    order: OrderRow,
+    type: 'order_confirmed' | 'refund_completed',
+    now: Date,
+  ): Promise<string> {
+    const [row] = await tx
+      .insert(emailNotifications)
+      .values({ orderId: order.id, type, toEmail: order.email, createdAt: now, updatedAt: now })
+      .returning({ id: emailNotifications.id });
+    if (row === undefined) throw new Error('email insert returned no row');
+    return row.id;
   }
 }

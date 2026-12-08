@@ -1,12 +1,13 @@
-import { outbox } from '@fena/db';
+import { writeOutbox } from '@fena/messaging';
 import { type OrderState, transition } from '@fena/domain';
 import { Injectable, Logger } from '@nestjs/common';
 import { ClockService } from '../infra/clock.service.js';
 import { DatabaseService } from '../infra/database.service.js';
 import { EventsPublisher } from '../infra/events.publisher.js';
-import { OrdersRepository } from '../shared/orders.repository.js';
+import { EmailNotificationsRepository } from '../shared/email-notifications.repository.js';
+import { type OrderRow, OrdersRepository } from '../shared/orders.repository.js';
 import { PaymentProviderStub } from './payment-provider.stub.js';
-import { type OrderRow, RefundsRepository } from './refunds.repository.js';
+import { RefundsRepository } from './refunds.repository.js';
 
 export type RefundOutcome = 'refunded' | 'skipped';
 
@@ -23,6 +24,7 @@ export class RefundService {
     private readonly database: DatabaseService,
     private readonly refunds: RefundsRepository,
     private readonly orders: OrdersRepository,
+    private readonly notifications: EmailNotificationsRepository,
     private readonly provider: PaymentProviderStub,
     private readonly events: EventsPublisher,
     private readonly clock: ClockService,
@@ -56,22 +58,21 @@ export class RefundService {
     const next = transition(order, 'refund_completed');
     if (!next.ok) return 'skipped';
     const done = await this.database.transaction(async (tx) => {
-      const changed = await this.refunds.applyTransition(tx, {
-        orderId: order.id,
+      const changed = await this.orders.applyTransition(tx, {
+        id: order.id,
         from: order,
         to: next.value,
         now,
-        refunded: true,
+        stamps: { refundedAt: now },
       });
       if (!changed) return false;
       await this.refunds.markSucceeded(tx, refundId, now);
       // Restock [R-REF-2]; coupon and customer counters are deliberately untouched.
       await this.orders.releaseStock(tx, order.id);
       await this.orders.addEvent(tx, { orderId: order.id, type: 'refund_completed', at: now });
-      const emailId = await this.refunds.queueRefundEmail(tx, order, now);
-      await tx.insert(outbox).values({
+      const emailId = await this.notifications.create(tx, order, 'refund_completed', now);
+      await writeOutbox(tx, {
         type: 'refund.completed',
-        aggregateId: order.id,
         payload: { orderId: order.id, customerId: order.customerId, emailNotificationId: emailId },
       });
       return true;
@@ -99,12 +100,11 @@ export class RefundService {
     if (!next.ok) return;
     await this.database.transaction(async (tx) => {
       await this.refunds.recordError(tx, refundId, message, true);
-      const changed = await this.refunds.applyTransition(tx, {
-        orderId: order.id,
+      const changed = await this.orders.applyTransition(tx, {
+        id: order.id,
         from: order,
         to: next.value,
         now,
-        refunded: false,
       });
       if (changed) {
         await this.orders.addEvent(tx, { orderId: order.id, type: 'refund_failed', at: now });

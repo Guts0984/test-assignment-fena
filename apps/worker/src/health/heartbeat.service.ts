@@ -5,9 +5,9 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { RedisService } from '../infra/redis.service.js';
-import { HEARTBEAT_INTERVAL_MS, HEARTBEAT_KEY } from './heartbeat.keys.js';
+import { HEARTBEAT_INTERVAL_MS, HEARTBEAT_KEY, HEARTBEAT_TTL_MS } from './heartbeat.js';
 
-/** Timestamp in Redis every few seconds; the container healthcheck reads it. */
+/** Refreshes a short-lived Redis key every few seconds; the container healthcheck checks it exists. */
 @Injectable()
 export class HeartbeatService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(HeartbeatService.name);
@@ -27,12 +27,7 @@ export class HeartbeatService implements OnApplicationBootstrap, OnApplicationSh
 
   private async beat(): Promise<void> {
     try {
-      await this.redis.client.set(
-        HEARTBEAT_KEY,
-        Date.now().toString(),
-        'PX',
-        HEARTBEAT_INTERVAL_MS * 6,
-      );
+      await this.redis.client.set(HEARTBEAT_KEY, '1', 'PX', HEARTBEAT_TTL_MS);
     } catch (error) {
       this.logger.warn(`heartbeat failed: ${String(error)}`);
     }

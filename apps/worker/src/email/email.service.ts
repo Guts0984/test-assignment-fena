@@ -1,25 +1,12 @@
-import {
-  type DeadEmailJob,
-  type EmailOrder,
-  QUEUES,
-  renderOrderConfirmed,
-  renderRefundCompleted,
-} from '@fena/platform';
-import { InjectQueue } from '@nestjs/bullmq';
+import { type EmailOrder, renderOrderConfirmed, renderRefundCompleted } from '@fena/messaging';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Queue } from 'bullmq';
 import type { Env } from '../config/env.schema.js';
 import { ClockService } from '../infra/clock.service.js';
 import { DatabaseService } from '../infra/database.service.js';
 import { EventsPublisher } from '../infra/events.publisher.js';
-import { OrdersRepository } from '../shared/orders.repository.js';
-import {
-  EmailNotificationsRepository,
-  type OrderItemRow,
-  type OrderRow,
-} from './email-notifications.repository.js';
-import { FailureSimulator } from './failure-simulator.service.js';
+import { EmailNotificationsRepository } from '../shared/email-notifications.repository.js';
+import { type OrderItemRow, type OrderRow, OrdersRepository } from '../shared/orders.repository.js';
 import { MailTransportService } from './mail-transport.service.js';
 
 export type SendOutcome = 'sent' | 'skipped';
@@ -27,7 +14,8 @@ export type SendOutcome = 'sent' | 'skipped';
 /**
  * Delivers one notification [R-MAIL-*]. At-least-once: the notification id is the
  * SMTP Message-ID and an already `sent` row is skipped. A failure never touches the
- * order/payment status; it is recorded, retried by BullMQ, and dead-lettered last.
+ * order/payment status; it is recorded and retried by BullMQ. After the last attempt the
+ * notification is `failed` and the job stays in the queue's failed list (`pnpm emails:retry`).
  */
 @Injectable()
 export class EmailService {
@@ -39,10 +27,8 @@ export class EmailService {
     private readonly notifications: EmailNotificationsRepository,
     private readonly orders: OrdersRepository,
     private readonly transport: MailTransportService,
-    private readonly failures: FailureSimulator,
     private readonly events: EventsPublisher,
     private readonly clock: ClockService,
-    @InjectQueue(QUEUES.emailDlq) private readonly dlq: Queue<DeadEmailJob>,
     config: ConfigService<Env, true>,
   ) {
     this.appOrigin = config.get('APP_ORIGIN', { infer: true });
@@ -63,7 +49,6 @@ export class EmailService {
         : renderRefundCompleted(snapshot);
 
     try {
-      if (this.failures.shouldFail()) throw new Error('Simulated transient SMTP failure');
       await this.transport.send({
         messageId: `<${notificationId}@fena.local>`,
         to: notification.toEmail,
@@ -108,12 +93,7 @@ export class EmailService {
       await this.notifications.markError(tx, notificationId, 'failed', message, now);
       await this.orders.addEvent(tx, { orderId: order.id, type: 'email_failed', at: now });
     });
-    await this.dlq.add(
-      'dead',
-      { notificationId, lastError: message },
-      { jobId: `dead-${notificationId}` },
-    );
-    this.logger.error({ orderId: order.id, notificationId, err: message }, 'email dead-lettered');
+    this.logger.error({ orderId: order.id, notificationId, err: message }, 'email failed for good');
     await this.publish(order, 'email_failed', now);
   }
 

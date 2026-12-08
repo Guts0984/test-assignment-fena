@@ -1,5 +1,5 @@
 import { emailNotifications, orderEvents, orders, outbox } from '@fena/db';
-import { emailJobId, QUEUES } from '@fena/platform';
+import { emailJobId, QUEUES } from '@fena/messaging';
 import { getQueueToken } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { eq } from 'drizzle-orm';
@@ -53,7 +53,7 @@ describe('confirmation email [R-MAIL-*]', () => {
 
   it('records retries and then succeeds; the order is never touched', async () => {
     const { orderId, id } = await queued();
-    t.failures.failNext = 2;
+    t.mail.failNext = 2;
     await expect(email.send(id, { finalAttempt: false })).rejects.toThrow(/SMTP/);
     expect(await notification(id)).toMatchObject({ status: 'retrying', attempts: 1 });
     await expect(email.send(id, { finalAttempt: false })).rejects.toThrow();
@@ -63,17 +63,15 @@ describe('confirmation email [R-MAIL-*]', () => {
     expect(order?.paymentStatus).toBe('paid');
   });
 
-  it('dead-letters after the final attempt and marks the email failed', async () => {
+  it('marks the email failed after the final attempt', async () => {
     const { orderId, id } = await queued();
-    t.failures.failNext = 1;
+    t.mail.failNext = 1;
     await expect(email.send(id, { finalAttempt: true })).rejects.toThrow();
     expect(await notification(id)).toMatchObject({
       status: 'failed',
       lastError: expect.stringContaining('SMTP'),
     });
     expect(await eventsOf(orderId)).toEqual(['email_failed']);
-    const dlq = t.app.get<Queue>(getQueueToken(QUEUES.emailDlq));
-    expect((await dlq.getJob(`dead-${id}`))?.data).toMatchObject({ notificationId: id });
   });
 
   it('relay routes payment.succeeded to one email job', async () => {

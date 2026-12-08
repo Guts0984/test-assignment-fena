@@ -1,4 +1,5 @@
-import { customerChannel, type OrderUpdatedEvent } from '@fena/platform';
+import type { OrderUpdatedEvent } from '@fena/api-schema';
+import { customerChannel } from '@fena/messaging';
 import { Injectable, Logger } from '@nestjs/common';
 import { RedisService } from './redis.service.js';
 

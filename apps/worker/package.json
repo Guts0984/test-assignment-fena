@@ -12,12 +12,13 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:int": "vitest run --config vitest.int.config.ts",
-    "dlq:replay": "node dist/scripts/dlq-replay.js"
+    "emails:retry": "node dist/scripts/retry-failed-emails.js"
   },
   "dependencies": {
+    "@fena/api-schema": "workspace:*",
     "@fena/db": "workspace:*",
     "@fena/domain": "workspace:*",
-    "@fena/platform": "workspace:*",
+    "@fena/messaging": "workspace:*",
     "@nestjs/bullmq": "^12.0.2",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
@@ -33,7 +34,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@fena/config": "workspace:*",
     "@nestjs/testing": "^12.6.3",
     "@swc/core": "^1.16.30",
     "@types/nodemailer": "^8.0.2",

@@ -1,4 +1,4 @@
-import { expiryJobSchema, QUEUES } from '@fena/platform';
+import { expiryJobSchema, QUEUES } from '@fena/messaging';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import { ExpiryService } from './expiry.service.js';

@@ -5,6 +5,5 @@ import { OutboxRepository } from './outbox.repository.js';
 
 @Module({
   providers: [OutboxRelayService, OutboxRelayProcessor, OutboxRepository],
-  exports: [OutboxRelayService],
 })
 export class OutboxModule {}

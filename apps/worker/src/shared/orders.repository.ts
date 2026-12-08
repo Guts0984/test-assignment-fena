@@ -13,6 +13,7 @@ import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { DatabaseService } from '../infra/database.service.js';
 
 export type OrderRow = typeof orders.$inferSelect;
+export type OrderItemRow = typeof orderItems.$inferSelect;
 
 const UNPAID: readonly PaymentStatus[] = ['awaiting_payment', 'failed'];
 
@@ -38,23 +39,28 @@ export class OrdersRepository {
   }
 
   /**
-   * Conditional UPDATE on the expected current state AND the deadline [R-EXP-3]:
-   * if a payment committed first, 0 rows change and the caller does nothing.
+   * Status change as a conditional UPDATE on the expected current state: if another writer
+   * (e.g. a payment committing first [R-EXP-3]) moved the order, 0 rows change and this
+   * returns false.
    */
-  async markExpired(
+  async applyTransition(
     tx: Tx,
-    order: { readonly id: string; readonly from: OrderState; readonly to: OrderState },
-    now: Date,
+    change: {
+      readonly id: string;
+      readonly from: OrderState;
+      readonly to: OrderState;
+      readonly now: Date;
+      readonly stamps?: { readonly expiredAt?: Date; readonly refundedAt?: Date };
+    },
   ): Promise<boolean> {
     const rows = await tx
       .update(orders)
-      .set({ ...order.to, expiredAt: now, updatedAt: now })
+      .set({ ...change.to, ...change.stamps, updatedAt: change.now })
       .where(
         and(
-          eq(orders.id, order.id),
-          eq(orders.orderStatus, order.from.orderStatus),
-          eq(orders.paymentStatus, order.from.paymentStatus),
-          lte(orders.expiresAt, now),
+          eq(orders.id, change.id),
+          eq(orders.orderStatus, change.from.orderStatus),
+          eq(orders.paymentStatus, change.from.paymentStatus),
         ),
       )
       .returning({ id: orders.id });

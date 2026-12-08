@@ -1,10 +1,10 @@
-import { QUEUES } from '@fena/platform';
+import { QUEUES } from '@fena/messaging';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Queue } from 'bullmq';
-import type { Env } from '../config/env.schema.js';
-import { EXPIRY_JOBS } from '../expiry/expiry.processor.js';
+import type { Env } from './config/env.schema.js';
+import { EXPIRY_JOBS } from './expiry/expiry.processor.js';
 
 const KEEP = { removeOnComplete: true, removeOnFail: 100 } as const;
 
