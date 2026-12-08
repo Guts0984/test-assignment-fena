@@ -25,3 +25,9 @@ Short, honest notes on how an AI coding agent (Claude Code) was used while build
 **What happened:** the DB integration suite passed when run with `pnpm --filter @fena/db test:int` but reported *"no tests"* and failed through `pnpm test:int` (Turborepo). Instead of re-running or loosening the test, the agent compared the two paths, recognised Turborepo 2's **strict env mode** (tasks only see declared env vars, so `DATABASE_URL` never reached Vitest's global setup), and declared `passThroughEnv` for `test:int` only — keeping strict mode (and correct cache keys) for every other task.
 
 **Takeaway:** when the same test behaves differently under two runners, diff the runners' environment before touching the test.
+
+## 4. Attack tests that found a real bug — the lockout race (Block 5)
+
+**What happened:** the agent wrote the brute-force tests "as an attacker" before trusting the lockout. The sequential tests (5 failures → 429) passed, but a test firing **20 wrong guesses in parallel** saw 18 of them evaluated. The lockout checked the lock, ran argon2 (~50 ms), and only then counted the failure, so every in-flight request saw "not locked". The agent kept the failing test, replaced check-then-act with one atomic Redis Lua script that reserves an attempt slot *before* verifying, and logged the bug in `docs/BUGS_FOUND.md`. It then ran a mutation check: it disabled the lockout, the session guard and a validator one at a time, confirmed that the matching tests failed, and restored the code.
+
+**Takeaway:** the happy-path tests for a security control all passed; only the concurrent attack showed the bypass. Security controls need parallel tests and a mutation check, or they can pass without proving anything.

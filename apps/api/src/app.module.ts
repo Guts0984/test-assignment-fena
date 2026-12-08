@@ -12,6 +12,8 @@ import { type Env, validateEnv } from './config/env.schema.js';
 import { DatabaseModule } from './infra/database/database.module.js';
 import { EventsModule } from './infra/events/events.module.js';
 import { HealthModule } from './infra/health/health.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { SessionGuard } from './modules/auth/session.guard.js';
 import { OutboxModule } from './infra/outbox/outbox.module.js';
 import { QueueModule } from './infra/queue/queue.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
@@ -62,9 +64,12 @@ const requestId = (req: IncomingMessage, res: ServerResponse): string => {
     OutboxModule,
     EventsModule,
     HealthModule,
+    AuthModule,
   ],
   providers: [
+    // Order matters: BFF trust first, then the customer session.
     { provide: APP_GUARD, useClass: InternalTokenGuard },
+    { provide: APP_GUARD, useExisting: SessionGuard },
     { provide: APP_PIPE, useFactory: createValidationPipe },
     { provide: APP_FILTER, useClass: DomainExceptionFilter },
   ],

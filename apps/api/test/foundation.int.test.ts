@@ -2,12 +2,14 @@ import { Body, Controller, Get, Module, Post } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { DomainException } from '../src/common/exceptions/domain.exception.js';
+import { Public } from '../src/modules/auth/auth.decorators.js';
 import { createTestApp, type TestApp } from './support/test-app.js';
 
 // Probe routes exercising the global pipe/filter exactly as real controllers will.
 const probeSchema = z.object({ quantity: z.number().int().min(1), email: z.email() });
 
 @Controller('probe')
+@Public()
 class ProbeController {
   @Post('validate')
   validate(@Body({ schema: probeSchema }) body: z.infer<typeof probeSchema>) {
