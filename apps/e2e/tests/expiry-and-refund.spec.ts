@@ -6,6 +6,7 @@ import { USERS } from '../support/users.js';
 test('an unpaid order expires with no browser open and its stock comes back [R-EXP-1]', async ({
   as,
 }) => {
+  test.setTimeout(120_000); // waits out the whole payment window
   const page = await as('james');
   const before = await remainingStock(page, 'prd_throw');
   const order = await placeOrder(page, USERS.james, [{ productId: 'prd_throw', quantity: 2 }]);
@@ -14,7 +15,7 @@ test('an unpaid order expires with no browser open and its stock comes back [R-E
 
   const fresh = await as('james');
   await expect
-    .poll(() => orderStatus(fresh, order.id), { timeout: 45_000, intervals: [1000] })
+    .poll(() => orderStatus(fresh, order.id), { timeout: 75_000, intervals: [1000] })
     .toBe('expired');
   expect(await remainingStock(fresh, 'prd_throw')).toBe(before);
 

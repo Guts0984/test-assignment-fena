@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Playwright journeys against the full Docker stack (compose.e2e.yaml)",
   "scripts": {
-    "test": "playwright test",
+    "e2e": "playwright test",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },

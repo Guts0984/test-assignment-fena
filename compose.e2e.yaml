@@ -8,8 +8,8 @@ name: fena-e2e
 
 x-test-env: &test-env
   NODE_ENV: e2e
-  # 15 s: short enough to test expiry, long enough for a UI journey on a slow CI runner.
-  PAYMENT_TTL_SECONDS: '15'
+  # 30 s: short enough to test expiry, long enough for a UI journey on a cold, slow CI runner.
+  PAYMENT_TTL_SECONDS: '30'
   EMAIL_FAILURE_RATE: '0'
   REFUND_FAILURE_RATE: '0'
   # The runner reaches the app as http://nginx; the BFF's CSRF check compares Origin to this.
