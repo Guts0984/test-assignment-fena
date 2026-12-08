@@ -22,5 +22,9 @@
   },
   "devDependencies": {
     "@fena/config": "workspace:*"
+  },
+  "dependencies": {
+    "@fena/domain": "workspace:*",
+    "zod": "^4.6.7"
   }
 }
