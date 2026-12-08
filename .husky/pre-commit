@@ -1,0 +1,1 @@
+sh .husky/pnpm.sh exec lint-staged
