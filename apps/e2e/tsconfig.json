@@ -1,10 +1,11 @@
 {
-  "extends": "@fena/config/tsconfig/base.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["dom", "es2024"],
     "noEmit": true,
-    "declaration": false,
-    "declarationMap": false
+    // Playwright's option types mark optional fields as `T | undefined`; with this flag on,
+    // passing its own fixtures (testInfo.project.use, baseURL) back into its APIs fails.
+    "exactOptionalPropertyTypes": false
   },
   "include": ["playwright.config.ts", "tests", "support"]
 }
