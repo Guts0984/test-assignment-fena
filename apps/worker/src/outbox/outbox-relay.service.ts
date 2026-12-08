@@ -1,0 +1,79 @@
+import {
+  type ExpiryJob,
+  expiryJobId,
+  orderCreatedPayloadSchema,
+  type OutboxType,
+  QUEUES,
+} from '@fena/platform';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Injectable, Logger } from '@nestjs/common';
+import type { Queue } from 'bullmq';
+import { EXPIRY_JOBS } from '../expiry/expiry.processor.js';
+import { ClockService } from '../infra/clock.service.js';
+import { DatabaseService } from '../infra/database.service.js';
+import { type OutboxRow, OutboxRepository } from './outbox.repository.js';
+
+const BATCH = 100;
+
+/**
+ * Outbox → BullMQ relay. Enqueues inside the claiming transaction with a
+ * deterministic jobId, so a crash between enqueue and commit only causes a
+ * deduplicated re-enqueue — never a lost or doubled side effect.
+ */
+@Injectable()
+export class OutboxRelayService {
+  private readonly logger = new Logger(OutboxRelayService.name);
+
+  /** Outbox types this worker knows how to relay; later blocks add routes. */
+  private readonly routes: Partial<Record<OutboxType, (row: OutboxRow) => Promise<void>>> = {
+    'order.created': (row) => this.scheduleExpiry(row),
+  };
+
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly outbox: OutboxRepository,
+    private readonly clock: ClockService,
+    @InjectQueue(QUEUES.orderExpiry) private readonly expiryQueue: Queue<ExpiryJob>,
+  ) {}
+
+  /** Relays one batch; returns how many rows were dispatched. */
+  async relayBatch(): Promise<number> {
+    const types = Object.keys(this.routes) as OutboxType[];
+    return this.database.transaction(async (tx) => {
+      const rows = await this.outbox.claimPending(tx, types, BATCH);
+      for (const row of rows) {
+        const route = this.routes[row.type as OutboxType];
+        if (route !== undefined) await route(row);
+      }
+      await this.outbox.markDispatched(
+        tx,
+        rows.map((r) => r.id),
+        this.clock.now(),
+      );
+      return rows.length;
+    });
+  }
+
+  private async scheduleExpiry(row: OutboxRow): Promise<void> {
+    const parsed = orderCreatedPayloadSchema.safeParse(row.payload);
+    if (!parsed.success) {
+      // A malformed row must not block the queue forever; the sweeper still expires the order.
+      this.logger.error({ outboxId: row.id }, 'invalid order.created payload, skipped');
+      return;
+    }
+    const { orderId, expiresAt } = parsed.data;
+    const delay = Math.max(0, Date.parse(expiresAt) - this.clock.now().getTime());
+    await this.expiryQueue.add(
+      EXPIRY_JOBS.expire,
+      { orderId },
+      {
+        jobId: expiryJobId(orderId),
+        delay,
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 1000 },
+        removeOnComplete: true,
+        removeOnFail: 1000,
+      },
+    );
+  }
+}

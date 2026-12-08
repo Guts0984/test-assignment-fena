@@ -10,5 +10,5 @@ export const QUEUES = {
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
-/** Deterministic job ids make enqueueing idempotent (BullMQ dedupes by id). */
-export const expiryJobId = (orderId: string): string => `expire:${orderId}`;
+/** Deterministic job ids make enqueueing idempotent (BullMQ dedupes by id; BullMQ 6 forbids `:` in custom ids). */
+export const expiryJobId = (orderId: string): string => `expire-${orderId}`;

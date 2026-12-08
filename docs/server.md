@@ -105,7 +105,7 @@ Job options defaults: `removeOnComplete: { age: 86400, count: 1000 }`, `removeOn
 | Queue | Job | Attempts | Backoff | Concurrency |
 |---|---|---|---|---|
 | outbox | relay (scheduler) | 1 | — | 1 |
-| order-expiry | expire:<id> (delayed) / sweep | 5 | exponential 1 s | 10 |
+| order-expiry | expire-<id> (delayed) / sweep | 5 | exponential 1 s | 10 |
 | email | send:<notificationId> | 8 | custom: `min(2^n·2s, 5min) ± 20% jitter` | 5 |
 | refund | refund:<orderId> | 5 | exponential 2 s | 5 |
 

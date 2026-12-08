@@ -113,10 +113,10 @@ sequenceDiagram
   participant Q as Redis/BullMQ
   participant X as Worker: expiry
   R->>P: claim pending outbox (SKIP LOCKED)
-  R->>Q: add job expire:<orderId> delay = expiresAt - now (jobId dedupe)
+  R->>Q: add job expire-<orderId> delay = expiresAt - now (jobId dedupe)
   R->>P: mark dispatched
   Note over Q: 10 minutes later
-  Q->>X: expire:<orderId>
+  Q->>X: expire-<orderId>
   X->>P: conditional UPDATE … WHERE unpaid AND expires_at <= now()
   X->>P: release stock, abandoned_orders_count+1, order_events(expired)
   X->>Q: PUBLISH orders:<customerId> order.updated

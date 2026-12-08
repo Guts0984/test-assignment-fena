@@ -1,12 +1,6 @@
-import { customerChannel } from '@fena/platform';
+import { customerChannel, type OrderUpdatedEvent } from '@fena/platform';
 import { Injectable, Logger } from '@nestjs/common';
 import { RedisService } from '../redis/redis.service.js';
-
-export type OrderUpdatedEvent = {
-  readonly type: 'order.updated';
-  readonly orderId: string;
-  readonly reason: string;
-};
 
 /**
  * Fire-and-forget live updates over Redis pub/sub (fan-out across API replicas).
