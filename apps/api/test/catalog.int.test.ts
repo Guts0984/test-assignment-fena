@@ -168,10 +168,24 @@ describe('catalogue & coupons API', () => {
       ['cursor=not-a-cursor'],
       [`cursor=${Buffer.from('{"name":1}').toString('base64url')}`],
       [`search=${'x'.repeat(101)}`],
+      // NUL bytes: Postgres rejects them (22021) — must be a 400, never a 500 (audit H1).
+      ['search=a%00b'],
+      [`cursor=${Buffer.from('{"name":"a\\u0000","id":"prd_x"}').toString('base64url')}`],
     ])('rejects %s with 400 VALIDATION_FAILED', async (qs) => {
       const res = await alice.get(`/v1/products?${qs}`);
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    });
+
+    it('rejects NUL bytes in quote product ids and coupon codes with 400', async () => {
+      for (const body of [
+        { items: [{ productId: 'prd_\u0000mug', quantity: 1 }] },
+        { items: [{ productId: 'prd_mug', quantity: 1 }], couponCode: 'FURN\u000020' },
+      ]) {
+        const res = await alice.post('/v1/orders/quote', body);
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_FAILED');
+      }
     });
 
     it('404s an unknown product', async () => {

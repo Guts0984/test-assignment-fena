@@ -15,8 +15,12 @@ export const proxy = (req: NextRequest): NextResponse => {
       return NextResponse.redirect(new URL(decision.to, req.url));
     case 'unauthorized':
       return NextResponse.json(
-        { error: { code: 'UNAUTHENTICATED', message: 'Please sign in' } },
-        { status: 401 },
+        {
+          error: { code: 'UNAUTHENTICATED', message: 'Please sign in' },
+          // nginx always sets one; the fallback keeps the error shape complete without it.
+          requestId: req.headers.get('x-request-id') ?? crypto.randomUUID(),
+        },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } },
       );
   }
 };

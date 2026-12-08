@@ -31,10 +31,10 @@ const failure = (
 export const upstreamHeaders = (ctx: BffContext, idempotencyKey?: string): Headers => {
   const h = new Headers({
     'X-Internal-Token': serverEnv().INTERNAL_API_TOKEN,
-    'X-Client-Ip': ctx.clientIp,
     'X-Request-Id': ctx.requestId,
     Accept: 'application/json',
   });
+  if (ctx.clientIp !== null) h.set('X-Client-Ip', ctx.clientIp);
   if (ctx.sessionToken !== null) h.set('Authorization', `Session ${ctx.sessionToken}`);
   if (idempotencyKey !== undefined) h.set('Idempotency-Key', idempotencyKey);
   return h;

@@ -2,6 +2,7 @@ import { CURRENCIES, DELIVERY_COUNTRIES, ORDER_STATUSES, PAYMENT_STATUSES } from
 import { z } from 'zod';
 import { productCategorySchema, productIdSchema } from './catalog.js';
 import { pageSchema, paginationQuerySchema } from './pagination.js';
+import { inputText } from './text.js';
 
 // ── requests ────────────────────────────────────────────────────────────────
 
@@ -14,7 +15,7 @@ export const orderItemInputSchema = z.object({
   quantity: z.number().int().min(-1000).max(1000),
 });
 
-export const couponCodeSchema = z.string().trim().max(40);
+export const couponCodeSchema = inputText().trim().max(40);
 
 export const quoteRequestSchema = z.object({
   items: z.array(orderItemInputSchema).max(100),
