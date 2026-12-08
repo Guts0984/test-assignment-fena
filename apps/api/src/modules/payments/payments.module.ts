@@ -8,5 +8,6 @@ import { PaymentsService } from './payments.service.js';
   imports: [OrdersModule],
   controllers: [PaymentsController],
   providers: [PaymentsService, PaymentsRepository],
+  exports: [PaymentsRepository],
 })
 export class PaymentsModule {}

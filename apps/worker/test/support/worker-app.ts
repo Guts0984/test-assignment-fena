@@ -25,9 +25,11 @@ export type WorkerTestApp = {
   readonly mail: FakeMail;
   /** Number of upcoming send attempts that fail (deterministic stand-in for EMAIL_FAILURE_RATE). */
   readonly failures: { failNext: number };
+  /** Number of upcoming provider refunds that fail. */
+  readonly provider: { failNext: number };
   readonly insertOrder: (input: {
     readonly customerId?: string;
-    readonly paymentStatus?: 'awaiting_payment' | 'failed' | 'paid';
+    readonly paymentStatus?: 'awaiting_payment' | 'failed' | 'paid' | 'refund_pending';
     readonly expiresAt: Date;
     readonly items: readonly { readonly productId: string; readonly quantity: number }[];
   }) => Promise<string>;
@@ -50,6 +52,8 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
   const { EmailProcessor } = await import('../../src/email/email.processor.js');
   const { MailTransportService } = await import('../../src/email/mail-transport.service.js');
   const { FailureSimulator } = await import('../../src/email/failure-simulator.service.js');
+  const { RefundProcessor } = await import('../../src/refunds/refund.processor.js');
+  const { PaymentProviderStub } = await import('../../src/refunds/payment-provider.stub.js');
 
   const clock = new FakeClock();
   const mail = new FakeMail();
@@ -61,6 +65,16 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
         return true;
       }
       return false;
+    },
+  };
+  const provider = {
+    failNext: 0,
+    refund(): Promise<void> {
+      if (this.failNext > 0) {
+        this.failNext -= 1;
+        return Promise.reject(new Error('Simulated provider error'));
+      }
+      return Promise.resolve();
     },
   };
   const app = await Test.createTestingModule({ imports: [WorkerModule] })
@@ -82,6 +96,10 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
     .useValue(mail)
     .overrideProvider(FailureSimulator)
     .useValue(failures)
+    .overrideProvider(RefundProcessor)
+    .useValue({})
+    .overrideProvider(PaymentProviderStub)
+    .useValue(provider)
     .compile();
   await app.init();
 
@@ -91,6 +109,7 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
     clock,
     mail,
     failures,
+    provider,
     insertOrder: async (input) => {
       const [row] = await db.db
         .insert(orders)
@@ -104,7 +123,10 @@ export const createWorkerTestApp = async (): Promise<WorkerTestApp> => {
           discountMinor: 0,
           vatMinor: 0,
           totalMinor: 0,
-          orderStatus: input.paymentStatus === 'paid' ? 'confirmed' : 'pending',
+          orderStatus:
+            input.paymentStatus === 'paid' || input.paymentStatus === 'refund_pending'
+              ? 'confirmed'
+              : 'pending',
           paymentStatus: input.paymentStatus ?? 'awaiting_payment',
           expiresAt: input.expiresAt,
         })

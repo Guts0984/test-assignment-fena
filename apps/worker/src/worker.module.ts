@@ -8,6 +8,7 @@ import { HeartbeatService } from './heartbeat/heartbeat.service.js';
 import { InfraModule } from './infra/infra.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
+import { RefundsModule } from './refunds/refunds.module.js';
 import { SchedulingModule } from './scheduling/scheduling.module.js';
 
 @Module({
@@ -31,6 +32,7 @@ import { SchedulingModule } from './scheduling/scheduling.module.js';
     OutboxModule,
     ExpiryModule,
     EmailModule,
+    RefundsModule,
     MaintenanceModule,
     SchedulingModule,
   ],

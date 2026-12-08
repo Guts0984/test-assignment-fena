@@ -26,6 +26,7 @@ import { RedisService } from './redis.service.js';
       { name: QUEUES.maintenance },
       { name: QUEUES.email },
       { name: QUEUES.emailDlq },
+      { name: QUEUES.refund },
     ),
   ],
   providers: [DatabaseService, RedisService, ClockService, EventsPublisher],

@@ -1,4 +1,7 @@
 import {
+  refundCompletedPayloadSchema,
+  refundRequestedPayloadSchema,
+  type RefundJob,
   type EmailJob,
   emailJobId,
   paymentSucceededPayloadSchema,
@@ -13,6 +16,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { EMAIL_ATTEMPTS } from '../email/email.processor.js';
 import { EXPIRY_JOBS } from '../expiry/expiry.processor.js';
+import { REFUND_ATTEMPTS } from '../refunds/refund.processor.js';
 import { ClockService } from '../infra/clock.service.js';
 import { DatabaseService } from '../infra/database.service.js';
 import { type OutboxRow, OutboxRepository } from './outbox.repository.js';
@@ -32,6 +36,8 @@ export class OutboxRelayService {
   private readonly routes: Partial<Record<OutboxType, (row: OutboxRow) => Promise<void>>> = {
     'order.created': (row) => this.scheduleExpiry(row),
     'payment.succeeded': (row) => this.queueEmail(row),
+    'refund.requested': (row) => this.queueRefund(row),
+    'refund.completed': (row) => this.queueRefundEmail(row),
   };
 
   constructor(
@@ -40,6 +46,7 @@ export class OutboxRelayService {
     private readonly clock: ClockService,
     @InjectQueue(QUEUES.orderExpiry) private readonly expiryQueue: Queue<ExpiryJob>,
     @InjectQueue(QUEUES.email) private readonly emailQueue: Queue<EmailJob>,
+    @InjectQueue(QUEUES.refund) private readonly refundQueue: Queue<RefundJob>,
   ) {}
 
   /** Relays one batch; returns how many rows were dispatched. */
@@ -102,6 +109,35 @@ export class OutboxRelayService {
     const parsed = paymentSucceededPayloadSchema.safeParse(row.payload);
     if (!parsed.success) {
       this.logger.error({ outboxId: row.id }, 'invalid payment.succeeded payload, skipped');
+      return;
+    }
+    await this.enqueueEmail(parsed.data.emailNotificationId);
+  }
+
+  private async queueRefund(row: OutboxRow): Promise<void> {
+    const parsed = refundRequestedPayloadSchema.safeParse(row.payload);
+    if (!parsed.success) {
+      this.logger.error({ outboxId: row.id }, 'invalid refund.requested payload, skipped');
+      return;
+    }
+    // One job per request (outbox row): a retry after a failed refund reuses the refund row.
+    await this.refundQueue.add(
+      'refund',
+      { refundId: parsed.data.refundId },
+      {
+        jobId: `refund-${row.id}`,
+        attempts: REFUND_ATTEMPTS,
+        backoff: { type: 'exponential', delay: 2000 },
+        removeOnComplete: { age: 86_400, count: 1000 },
+        removeOnFail: { age: 604_800 },
+      },
+    );
+  }
+
+  private async queueRefundEmail(row: OutboxRow): Promise<void> {
+    const parsed = refundCompletedPayloadSchema.safeParse(row.payload);
+    if (!parsed.success) {
+      this.logger.error({ outboxId: row.id }, 'invalid refund.completed payload, skipped');
       return;
     }
     await this.enqueueEmail(parsed.data.emailNotificationId);
