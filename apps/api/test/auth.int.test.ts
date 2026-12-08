@@ -240,9 +240,7 @@ describe('auth & brute-force protection [R-AUTH-*]', () => {
         Array.from({ length: 10 }, () => client(t, { ip: freshIp() }).login(LIAM, 'guess')),
       );
       const redis = t.redis();
-      const keys = (await redis.keys(`${t.redisPrefix}l*`)).filter((k) =>
-        /:(lf|ll|lfip|llip):/.test(k),
-      );
+      const keys = await redis.keys(`${t.redisPrefix}login:*`);
       expect(keys.length).toBeGreaterThan(0);
       const ttls = await Promise.all(keys.map((k) => redis.ttl(k)));
       expect(ttls.filter((ttl) => ttl <= 0)).toEqual([]);

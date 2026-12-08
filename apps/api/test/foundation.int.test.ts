@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Module, Post } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { DomainException } from '../src/common/exceptions/domain.exception.js';
+import { ApiException } from '../src/common/errors/api.exception.js';
 import { Public } from '../src/modules/auth/auth.decorators.js';
 import { createTestApp, type TestApp } from './support/test-app.js';
 
@@ -18,7 +18,7 @@ class ProbeController {
 
   @Get('domain-error')
   domainError() {
-    throw new DomainException('ORDER_NOT_FOUND', { orderId: 'x' });
+    throw new ApiException('ORDER_NOT_FOUND', { orderId: 'x' });
   }
 
   @Get('crash')
@@ -82,7 +82,7 @@ describe('API foundation', () => {
       });
     });
 
-    it('maps a DomainException to its status, code and details', async () => {
+    it('maps a ApiException to its status, code and details', async () => {
       const res = await t.api().get('/v1/probe/domain-error');
       expect(res.status).toBe(404);
       expect(res.body.error).toEqual({

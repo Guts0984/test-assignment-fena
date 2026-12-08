@@ -1,9 +1,9 @@
-import type { OrderDetail, OrderSummary, Quote, QuoteLine } from '@fena/contracts';
+import type { OrderDetail, OrderSummary, Quote, QuoteLine } from '@fena/api-schema';
 import {
   appliesToCategory,
   availableActions,
   formatOrderNumber,
-  type Quote as DomainQuote,
+  type PricedQuote,
   type StockShortfall,
 } from '@fena/domain';
 import type { OrderBundle, OrderItemRow, OrderRow, OrderSummaryRow } from './orders.repository.js';
@@ -11,7 +11,7 @@ import type { OrderBundle, OrderItemRow, OrderRow, OrderSummaryRow } from './ord
 const iso = (d: Date): string => d.toISOString();
 const isoOrNull = (d: Date | null): string | null => (d === null ? null : d.toISOString());
 
-export const toQuoteView = (quote: DomainQuote, shortfalls: readonly StockShortfall[]): Quote => ({
+export const toQuoteView = (quote: PricedQuote, shortfalls: readonly StockShortfall[]): Quote => ({
   currency: quote.currency,
   deliveryCountry: quote.deliveryCountry,
   vatRateBp: quote.vatRateBp,

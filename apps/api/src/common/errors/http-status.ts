@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@fena/contracts';
+import type { ErrorCode } from '@fena/api-schema';
 
 /** Single source of truth for code → HTTP status (exhaustive: a new code won't compile). */
 export const ERROR_HTTP_STATUS = {

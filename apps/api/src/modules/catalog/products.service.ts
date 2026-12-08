@@ -1,8 +1,8 @@
-import type { ListProductsQuery } from '@fena/contracts';
+import type { ListProductsQuery } from '@fena/api-schema';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { DomainException } from '../../common/exceptions/domain.exception.js';
-import { decodeCursor, paginate } from '../../common/pagination/cursor.js';
+import { ApiException } from '../../common/errors/api.exception.js';
+import { decodeCursor, paginate } from '../../common/pagination.js';
 import { type ProductRow, ProductsRepository } from './products.repository.js';
 
 const productCursorSchema = z.object({ name: z.string(), id: z.string() });
@@ -26,7 +26,7 @@ export class ProductsService {
 
   async get(id: string): Promise<ProductRow> {
     const row = await this.products.findById(id);
-    if (row === null) throw new DomainException('PRODUCT_NOT_FOUND', { productId: id });
+    if (row === null) throw new ApiException('PRODUCT_NOT_FOUND', { productId: id });
     return row;
   }
 }

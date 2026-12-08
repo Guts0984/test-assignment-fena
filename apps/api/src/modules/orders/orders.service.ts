@@ -3,8 +3,8 @@ import type {
   ListOrdersQuery,
   OrderListFilter,
   QuoteRequest,
-} from '@fena/contracts';
-import { orderIdSchema } from '@fena/contracts';
+} from '@fena/api-schema';
+import { orderIdSchema } from '@fena/api-schema';
 import type { Tx } from '@fena/db';
 import {
   checkCheckoutEmail,
@@ -18,21 +18,21 @@ import {
   type PriceOrderInput,
   priceOrder,
   productId as toProductId,
-  type Quote,
+  type PricedQuote,
   quoteOrder,
   type StockShortfall,
   stockShortfalls,
 } from '@fena/domain';
+import { writeOutbox } from '@fena/messaging';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
-import { DomainException } from '../../common/exceptions/domain.exception.js';
-import { decodeCursor, paginate } from '../../common/pagination/cursor.js';
-import { ClockService } from '../../common/services/clock.service.js';
+import { ApiException } from '../../common/errors/api.exception.js';
+import { decodeCursor, paginate } from '../../common/pagination.js';
+import { ClockService } from '../../common/clock.service.js';
 import type { Env } from '../../config/env.schema.js';
 import { DatabaseService } from '../../infra/database/database.service.js';
 import { IdempotencyService } from '../../infra/idempotency/idempotency.service.js';
-import { OutboxService } from '../../infra/outbox/outbox.service.js';
 import { toDomainProduct } from '../catalog/products.mapper.js';
 import { ProductsRepository } from '../catalog/products.repository.js';
 import { toDomainCoupon } from '../coupons/coupons.mapper.js';
@@ -54,8 +54,8 @@ const replayBodySchema = z.object({ orderId: z.uuid() });
 const toItems = (items: QuoteRequest['items']): readonly OrderItemInput[] =>
   items.map((i) => ({ productId: toProductId(i.productId), quantity: i.quantity }));
 
-const insufficientStock = (shortfalls: readonly StockShortfall[]): DomainException =>
-  new DomainException('INSUFFICIENT_STOCK', { items: shortfalls });
+const insufficientStock = (shortfalls: readonly StockShortfall[]): ApiException =>
+  new ApiException('INSUFFICIENT_STOCK', { items: shortfalls });
 
 @Injectable()
 export class OrdersService {
@@ -69,7 +69,6 @@ export class OrdersService {
     private readonly coupons: CouponsRepository,
     private readonly customers: CustomersRepository,
     private readonly idempotency: IdempotencyService,
-    private readonly outbox: OutboxService,
     private readonly clock: ClockService,
     config: ConfigService<Env, true>,
   ) {
@@ -104,10 +103,10 @@ export class OrdersService {
   async quote(
     customer: CustomerRow,
     request: QuoteRequest,
-  ): Promise<{ quote: Quote; shortfalls: readonly StockShortfall[] }> {
+  ): Promise<{ quote: PricedQuote; shortfalls: readonly StockShortfall[] }> {
     const input = await this.pricingInput(customer, request);
     const result = quoteOrder(input);
-    if (!result.ok) throw DomainException.from(result.error);
+    if (!result.ok) throw ApiException.from(result.error);
     return {
       quote: result.value,
       shortfalls: stockShortfalls(input.products, mergeItems(input.items)),
@@ -132,7 +131,7 @@ export class OrdersService {
       accountEmail: customer.email,
       enteredBelongsToACustomer: owner !== null,
     });
-    if (!email.ok) throw DomainException.from(email.error);
+    if (!email.ok) throw ApiException.from(email.error);
 
     try {
       return await this.database.transaction(async (tx) => {
@@ -144,7 +143,7 @@ export class OrdersService {
         );
         const input = await this.pricingInput(customer, request, tx, locked);
         const priced = priceOrder(input);
-        if (!priced.ok) throw DomainException.from(priced.error);
+        if (!priced.ok) throw ApiException.from(priced.error);
 
         const shortfalls = stockShortfalls(input.products, merged);
         if (shortfalls.length > 0) throw insufficientStock(shortfalls);
@@ -196,9 +195,8 @@ export class OrdersService {
           data: { totalMinor: row.totalMinor, currency: row.currency, couponCode: row.couponCode },
           at: now,
         });
-        await this.outbox.write(tx, {
+        await writeOutbox(tx, {
           type: 'order.created',
-          aggregateId: row.id,
           payload: {
             orderId: row.id,
             customerId: customer.id,
@@ -223,7 +221,7 @@ export class OrdersService {
     record: { requestHash: string; responseBody: unknown },
     requestHash: string,
   ): string {
-    if (record.requestHash !== requestHash) throw new DomainException('IDEMPOTENCY_KEY_REUSED');
+    if (record.requestHash !== requestHash) throw new ApiException('IDEMPOTENCY_KEY_REUSED');
     return replayBodySchema.parse(record.responseBody).orderId;
   }
 
@@ -245,7 +243,7 @@ export class OrdersService {
   async detail(customer: CustomerRow, id: string): Promise<OrderBundle> {
     const parsed = orderIdSchema.safeParse(id);
     const order = parsed.success ? await this.orders.findOwned(parsed.data, customer.id) : null;
-    if (order === null) throw new DomainException('ORDER_NOT_FOUND');
+    if (order === null) throw new ApiException('ORDER_NOT_FOUND');
     return this.orders.loadBundle(order);
   }
 

@@ -1,16 +1,15 @@
-import type { PayRequest } from '@fena/contracts';
+import type { PayRequest } from '@fena/api-schema';
 import { checkPayable, type OrderState, transition } from '@fena/domain';
-import { expiryJobId, QUEUES } from '@fena/platform';
+import { expiryJobId, QUEUES, writeOutbox } from '@fena/messaging';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { z } from 'zod';
-import { DomainException } from '../../common/exceptions/domain.exception.js';
-import { ClockService } from '../../common/services/clock.service.js';
+import { ApiException } from '../../common/errors/api.exception.js';
+import { ClockService } from '../../common/clock.service.js';
 import { DatabaseService } from '../../infra/database/database.service.js';
 import { EventsPublisher } from '../../infra/events/events.publisher.js';
 import { IdempotencyService } from '../../infra/idempotency/idempotency.service.js';
-import { OutboxService } from '../../infra/outbox/outbox.service.js';
 import type { CustomerRow } from '../customers/customers.repository.js';
 import { OrdersRepository } from '../orders/orders.repository.js';
 import { PaymentsRepository } from './payments.repository.js';
@@ -32,7 +31,6 @@ export class PaymentsService {
     private readonly payments: PaymentsRepository,
     private readonly orders: OrdersRepository,
     private readonly idempotency: IdempotencyService,
-    private readonly outbox: OutboxService,
     private readonly events: EventsPublisher,
     private readonly clock: ClockService,
     @InjectQueue(QUEUES.orderExpiry) private readonly expiryQueue: Queue,
@@ -58,13 +56,13 @@ export class PaymentsService {
       result = await this.database.transaction(async (tx) => {
         await this.idempotency.claim(tx, ref, requestHash);
         const order = await this.payments.lockOwned(tx, orderId, customer.id);
-        if (order === null) throw new DomainException('ORDER_NOT_FOUND');
+        if (order === null) throw new ApiException('ORDER_NOT_FOUND');
 
         const payable = checkPayable(order, now);
-        if (!payable.ok) throw DomainException.from(payable.error);
+        if (!payable.ok) throw ApiException.from(payable.error);
         const success = request.outcome === 'success';
         const next = transition(order, success ? 'payment_succeeded' : 'payment_failed');
-        if (!next.ok) throw DomainException.from(next.error);
+        if (!next.ok) throw ApiException.from(next.error);
 
         const attemptId = await this.payments.addAttempt(tx, {
           orderId,
@@ -81,20 +79,19 @@ export class PaymentsService {
           paid: success,
         });
         // The row is locked and checked above; this is the SQL-level backstop.
-        if (!changed) throw new DomainException('ORDER_NOT_PAYABLE');
+        if (!changed) throw new ApiException('ORDER_NOT_PAYABLE');
 
         if (success) {
           if (order.couponId !== null) {
             const consumed = await this.payments.consumeCoupon(tx, order.couponId, orderId, now);
             if (!consumed) {
-              throw new DomainException('COUPON_ALREADY_USED', { couponCode: order.couponCode });
+              throw new ApiException('COUPON_ALREADY_USED', { couponCode: order.couponCode });
             }
           }
           await this.payments.incrementCompleted(tx, customer.id);
           const emailId = await this.payments.queueConfirmationEmail(tx, order, now);
-          await this.outbox.write(tx, {
+          await writeOutbox(tx, {
             type: 'payment.succeeded',
-            aggregateId: orderId,
             payload: { orderId, customerId: customer.id, emailNotificationId: emailId },
           });
         }
@@ -138,7 +135,7 @@ export class PaymentsService {
     record: { requestHash: string; responseBody: unknown },
     requestHash: string,
   ): void {
-    if (record.requestHash !== requestHash) throw new DomainException('IDEMPOTENCY_KEY_REUSED');
+    if (record.requestHash !== requestHash) throw new ApiException('IDEMPOTENCY_KEY_REUSED');
     replayBodySchema.parse(record.responseBody);
   }
 }

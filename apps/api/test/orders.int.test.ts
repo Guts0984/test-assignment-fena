@@ -4,7 +4,7 @@ import {
   orderListResponseSchema,
   quoteSchema,
   type OrderDetail,
-} from '@fena/contracts';
+} from '@fena/api-schema';
 import { discountCoupons, orderEvents, orderItems, orders, outbox, products } from '@fena/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

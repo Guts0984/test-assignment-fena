@@ -8,9 +8,9 @@ import {
   type Quote,
   type QuoteRequest,
   quoteRequestSchema,
-} from '@fena/contracts';
+} from '@fena/api-schema';
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator.js';
+import { IdempotencyKey } from '../../infra/idempotency/idempotency-key.decorator.js';
 import { CurrentCustomer } from '../auth/auth.decorators.js';
 import type { CustomerRow } from '../customers/customers.repository.js';
 import { toOrderDetail, toOrderSummary, toQuoteView } from './orders.mapper.js';

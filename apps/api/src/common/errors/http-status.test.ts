@@ -1,6 +1,6 @@
-import { ERROR_CODES } from '@fena/contracts';
+import { ERROR_CODES } from '@fena/api-schema';
 import { describe, expect, it } from 'vitest';
-import { ERROR_HTTP_STATUS } from './error-http-map.js';
+import { ERROR_HTTP_STATUS } from './http-status.js';
 
 describe('ERROR_HTTP_STATUS', () => {
   it('maps every error code to a 4xx/5xx status', () => {

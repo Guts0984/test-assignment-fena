@@ -1,5 +1,5 @@
-import type { ErrorBody, ErrorCode } from '@fena/contracts';
-import { ERROR_MESSAGES } from '@fena/contracts';
+import type { ErrorBody, ErrorCode } from '@fena/api-schema';
+import { ERROR_MESSAGES } from '@fena/api-schema';
 import {
   type ArgumentsHost,
   Catch,
@@ -9,8 +9,8 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { isInvalidInputError, pgErrorSummary } from '../../infra/database/pg-errors.js';
-import { DomainException } from '../exceptions/domain.exception.js';
-import { ERROR_HTTP_STATUS } from '../errors/error-http-map.js';
+import { ApiException } from './api.exception.js';
+import { ERROR_HTTP_STATUS } from './http-status.js';
 
 /** Framework HTTP errors (404 route, body-parser 400/413, …) mapped onto our codes. */
 const codeForHttpStatus = (status: number): ErrorCode => {
@@ -23,7 +23,7 @@ const codeForHttpStatus = (status: number): ErrorCode => {
 
 /** Lockouts carry `retryAfterSeconds` in details → standard Retry-After header. */
 const retryAfterOf = (exception: unknown): number | undefined => {
-  if (!(exception instanceof DomainException)) return undefined;
+  if (!(exception instanceof ApiException)) return undefined;
   const details = exception.details;
   if (typeof details !== 'object' || details === null || !('retryAfterSeconds' in details))
     return undefined;
@@ -36,7 +36,7 @@ const retryAfterOf = (exception: unknown): number | undefined => {
  * Unknown errors become 500 INTERNAL_ERROR; their stack is logged, never returned.
  */
 @Catch()
-export class DomainExceptionFilter implements ExceptionFilter {
+export class ApiExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger('Errors');
 
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -63,7 +63,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
   }
 
   private toResponse(exception: unknown): { status: number; body: ErrorBody } {
-    if (exception instanceof DomainException) {
+    if (exception instanceof ApiException) {
       return {
         status: ERROR_HTTP_STATUS[exception.code],
         body: {

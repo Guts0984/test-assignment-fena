@@ -1,12 +1,12 @@
 import { type OrderState, transition } from '@fena/domain';
+import { writeOutbox } from '@fena/messaging';
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
-import { DomainException } from '../../common/exceptions/domain.exception.js';
-import { ClockService } from '../../common/services/clock.service.js';
+import { ApiException } from '../../common/errors/api.exception.js';
+import { ClockService } from '../../common/clock.service.js';
 import { DatabaseService } from '../../infra/database/database.service.js';
 import { EventsPublisher } from '../../infra/events/events.publisher.js';
 import { IdempotencyService } from '../../infra/idempotency/idempotency.service.js';
-import { OutboxService } from '../../infra/outbox/outbox.service.js';
 import type { CustomerRow } from '../customers/customers.repository.js';
 import { OrdersRepository } from '../orders/orders.repository.js';
 import { PaymentsRepository } from '../payments/payments.repository.js';
@@ -28,7 +28,6 @@ export class RefundsService {
     private readonly payments: PaymentsRepository,
     private readonly orders: OrdersRepository,
     private readonly idempotency: IdempotencyService,
-    private readonly outbox: OutboxService,
     private readonly events: EventsPublisher,
     private readonly clock: ClockService,
   ) {}
@@ -48,16 +47,16 @@ export class RefundsService {
       state = await this.database.transaction(async (tx) => {
         await this.idempotency.claim(tx, ref, requestHash);
         const order = await this.payments.lockOwned(tx, orderId, customer.id);
-        if (order === null) throw new DomainException('ORDER_NOT_FOUND');
+        if (order === null) throw new ApiException('ORDER_NOT_FOUND');
         const next = transition(order, 'refund_requested');
-        if (!next.ok) throw DomainException.from(next.error);
+        if (!next.ok) throw ApiException.from(next.error);
         const changed = await this.refunds.applyTransition(tx, {
           orderId,
           from: order,
           to: next.value,
           now,
         });
-        if (!changed) throw new DomainException('ORDER_NOT_REFUNDABLE');
+        if (!changed) throw new ApiException('ORDER_NOT_REFUNDABLE');
 
         const refundId = await this.refunds.request(tx, orderId, order.totalMinor, now);
         await this.orders.addEvent(tx, {
@@ -66,9 +65,8 @@ export class RefundsService {
           data: { refundId, amountMinor: order.totalMinor },
           at: now,
         });
-        await this.outbox.write(tx, {
+        await writeOutbox(tx, {
           type: 'refund.requested',
-          aggregateId: orderId,
           payload: { orderId, customerId: customer.id, refundId },
         });
         await this.idempotency.complete(tx, ref, 202, { orderId });
@@ -98,7 +96,7 @@ export class RefundsService {
     record: { requestHash: string; responseBody: unknown },
     requestHash: string,
   ): void {
-    if (record.requestHash !== requestHash) throw new DomainException('IDEMPOTENCY_KEY_REUSED');
+    if (record.requestHash !== requestHash) throw new ApiException('IDEMPOTENCY_KEY_REUSED');
     replayBodySchema.parse(record.responseBody);
   }
 }

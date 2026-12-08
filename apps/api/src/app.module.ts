@@ -5,9 +5,8 @@ import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CommonModule } from './common/common.module.js';
-import { DomainExceptionFilter } from './common/filters/domain-exception.filter.js';
-import { InternalTokenGuard } from './common/guards/internal-token.guard.js';
-import { createValidationPipe } from './common/pipes/validation.pipe.js';
+import { ApiExceptionFilter } from './common/errors/api-exception.filter.js';
+import { createValidationPipe } from './common/validation.pipe.js';
 import { type Env, validateEnv } from './config/env.schema.js';
 import { DatabaseModule } from './infra/database/database.module.js';
 import { EventsModule } from './infra/events/events.module.js';
@@ -21,7 +20,6 @@ import { PaymentsModule } from './modules/payments/payments.module.js';
 import { RefundsModule } from './modules/refunds/refunds.module.js';
 import { IdempotencyModule } from './infra/idempotency/idempotency.module.js';
 import { SessionGuard } from './modules/auth/session.guard.js';
-import { OutboxModule } from './infra/outbox/outbox.module.js';
 import { QueueModule } from './infra/queue/queue.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
 
@@ -68,7 +66,6 @@ const requestId = (req: IncomingMessage, res: ServerResponse): string => {
     DatabaseModule,
     RedisModule,
     QueueModule,
-    OutboxModule,
     IdempotencyModule,
     EventsModule,
     HealthModule,
@@ -83,10 +80,9 @@ const requestId = (req: IncomingMessage, res: ServerResponse): string => {
   ],
   providers: [
     // Order matters: BFF trust first, then the customer session.
-    { provide: APP_GUARD, useClass: InternalTokenGuard },
     { provide: APP_GUARD, useExisting: SessionGuard },
     { provide: APP_PIPE, useFactory: createValidationPipe },
-    { provide: APP_FILTER, useClass: DomainExceptionFilter },
+    { provide: APP_FILTER, useClass: ApiExceptionFilter },
   ],
 })
 export class AppModule {}

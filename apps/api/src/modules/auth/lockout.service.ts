@@ -1,108 +1,62 @@
 import { createHash } from 'node:crypto';
+import { normaliseEmail } from '@fena/domain';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { RateLimiterRedis, RateLimiterRes } from 'rate-limiter-flexible';
 import type { Env } from '../../config/env.schema.js';
 import { RedisService } from '../../infra/redis/redis.service.js';
 
 export type AttemptDecision =
   { readonly allowed: true } | { readonly allowed: false; readonly retryAfterSeconds: number };
 
-const emailKey = (email: string): string =>
-  createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
-
 /**
- * Reserve one login attempt atomically, BEFORE the password is verified.
- * Counting after verification let a parallel burst run N guesses before the first
- * failure was recorded (docs/BUGS_FOUND.md #1). Now every in-flight attempt holds a
- * slot, so at most `max` guesses are evaluated per window, however many arrive at once.
+ * Brute-force protection [R-AUTH-3, R-AUTH-4], two limiters per window:
+ *  - per (email, IP) pair: too many attempts that weren't successful logins → that PAIR is
+ *    locked for a window. The real owner logging in from any other IP is unaffected.
+ *  - per IP across all emails (credential stuffing): too many → the IP is locked for login.
+ * Never keyed on email alone; every key expires.
  *
- * KEYS: 1 pair counter, 2 pair lock, 3 ip counter, 4 ip lock
- * ARGV: 1 window s, 2 max per pair, 3 max per ip
- * Returns 0 if allowed, else seconds until the relevant lock expires.
- */
-const ACQUIRE = `
-local pairLockTtl = redis.call('TTL', KEYS[2])
-local ipLockTtl = redis.call('TTL', KEYS[4])
-local locked = math.max(pairLockTtl, ipLockTtl)
-if locked > 0 then return locked end
-
-local window = tonumber(ARGV[1])
-local pair = redis.call('INCR', KEYS[1])
-if pair == 1 then redis.call('EXPIRE', KEYS[1], window) end
-local ip = redis.call('INCR', KEYS[3])
-if ip == 1 then redis.call('EXPIRE', KEYS[3], window) end
-
-if pair > tonumber(ARGV[2]) then
-  redis.call('SET', KEYS[2], '1', 'EX', window)
-  redis.call('DECR', KEYS[3])
-  return window
-end
-if ip > tonumber(ARGV[3]) then
-  redis.call('SET', KEYS[4], '1', 'EX', window)
-  return window
-end
-return 0
-`;
-
-/** A successful login returns its slot: clear the pair counter, give back the IP slot. */
-const RELEASE_ON_SUCCESS = `
-redis.call('DEL', KEYS[1])
-local ip = redis.call('DECR', KEYS[2])
-if ip <= 0 then redis.call('DEL', KEYS[2]) end
-return 0
-`;
-
-/**
- * Brute-force protection [R-AUTH-3, R-AUTH-4]:
- *  - per (email, IP) pair: more than N attempts that weren't successful logins within
- *    the window → that PAIR is locked. The victim from any other IP is unaffected.
- *  - per IP across all emails (credential stuffing): more than M → IP locked for login.
- * Never keyed on email alone. All keys carry TTLs.
+ * An attempt is counted BEFORE the password is verified (each `consume` is atomic in Redis),
+ * so a parallel burst can't run more guesses than the limit (docs/BUGS_FOUND.md #1).
  */
 @Injectable()
 export class LockoutService {
-  private readonly windowSeconds: number;
-  private readonly maxPerPair: number;
-  private readonly maxPerIp: number;
+  private readonly byPair: RateLimiterRedis;
+  private readonly byIp: RateLimiterRedis;
 
-  constructor(
-    private readonly redis: RedisService,
-    config: ConfigService<Env, true>,
-  ) {
-    this.windowSeconds = config.get('LOGIN_WINDOW_SECONDS', { infer: true });
-    this.maxPerPair = config.get('LOGIN_MAX_FAILS_PER_PAIR', { infer: true });
-    this.maxPerIp = config.get('LOGIN_MAX_FAILS_PER_IP', { infer: true });
+  constructor(redis: RedisService, config: ConfigService<Env, true>) {
+    const window = config.get('LOGIN_WINDOW_SECONDS', { infer: true });
+    const limiter = (keyPrefix: string, points: number) =>
+      new RateLimiterRedis({
+        storeClient: redis.client,
+        keyPrefix,
+        points,
+        duration: window,
+        blockDuration: window,
+      });
+    this.byPair = limiter('login:pair', config.get('LOGIN_MAX_FAILS_PER_PAIR', { infer: true }));
+    this.byIp = limiter('login:ip', config.get('LOGIN_MAX_FAILS_PER_IP', { infer: true }));
   }
 
-  private keys(email: string, ip: string) {
-    const pair = `${emailKey(email)}:${ip}`;
-    return {
-      pairCount: `lf:${pair}`,
-      pairLock: `ll:${pair}`,
-      ipCount: `lfip:${ip}`,
-      ipLock: `llip:${ip}`,
-    };
-  }
-
+  /** Reserves one attempt. The pair is checked first, so a locked pair never uses the IP's budget. */
   async acquire(email: string, ip: string): Promise<AttemptDecision> {
-    const k = this.keys(email, ip);
-    const result = await this.redis.client.eval(
-      ACQUIRE,
-      4,
-      k.pairCount,
-      k.pairLock,
-      k.ipCount,
-      k.ipLock,
-      String(this.windowSeconds),
-      String(this.maxPerPair),
-      String(this.maxPerIp),
-    );
-    const wait = Number(result);
-    return wait > 0 ? { allowed: false, retryAfterSeconds: wait } : { allowed: true };
+    try {
+      await this.byPair.consume(pairKey(email, ip));
+      await this.byIp.consume(ip);
+      return { allowed: true };
+    } catch (error) {
+      if (!(error instanceof RateLimiterRes)) throw error; // Redis down → 500, never "allowed"
+      return { allowed: false, retryAfterSeconds: Math.ceil(error.msBeforeNext / 1000) };
+    }
   }
 
+  /** A successful login gives its slot back: reset the pair, return the IP's attempt. */
   async releaseOnSuccess(email: string, ip: string): Promise<void> {
-    const k = this.keys(email, ip);
-    await this.redis.client.eval(RELEASE_ON_SUCCESS, 2, k.pairCount, k.ipCount);
+    await this.byPair.delete(pairKey(email, ip));
+    await this.byIp.reward(ip);
   }
 }
+
+/** The email is hashed so raw addresses never appear in Redis keys. */
+const pairKey = (email: string, ip: string): string =>
+  `${createHash('sha256').update(normaliseEmail(email)).digest('hex')}:${ip}`;

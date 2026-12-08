@@ -3,7 +3,7 @@ import {
   loginRequestSchema,
   type MeResponse,
   type SessionResponse,
-} from '@fena/contracts';
+} from '@fena/api-schema';
 import { Body, Controller, Delete, Get, HttpCode, Post } from '@nestjs/common';
 import { toCustomerView } from '../customers/customers.mapper.js';
 import type { CustomerRow } from '../customers/customers.repository.js';

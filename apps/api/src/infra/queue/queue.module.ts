@@ -1,4 +1,4 @@
-import { QUEUES } from '@fena/platform';
+import { QUEUES } from '@fena/messaging';
 import { BullModule } from '@nestjs/bullmq';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';

@@ -1,4 +1,4 @@
-import type { CouponView } from '@fena/contracts';
+import type { CouponView } from '@fena/api-schema';
 import { type Coupon, couponId, couponStatus, customerId } from '@fena/domain';
 import type { CouponRow } from './coupons.repository.js';
 

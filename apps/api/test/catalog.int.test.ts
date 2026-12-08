@@ -2,7 +2,7 @@ import {
   couponListResponseSchema,
   productListResponseSchema,
   productViewSchema,
-} from '@fena/contracts';
+} from '@fena/api-schema';
 import { products } from '@fena/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
