@@ -55,7 +55,8 @@ export const OrdersList = ({
       }}
       className="grid gap-4"
     >
-      <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+      {/* Phones: the tabs scroll sideways without a visible scrollbar; md+: no scrolling. */}
+      <div className="-mx-4 overflow-x-auto overflow-y-hidden px-4 py-0.5 [scrollbar-width:none] md:mx-0 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
         <TabsList>
           {ORDER_TABS.map((t) => (
             <TabsTrigger key={t.value} value={t.value}>

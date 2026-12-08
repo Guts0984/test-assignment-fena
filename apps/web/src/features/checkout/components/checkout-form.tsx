@@ -140,7 +140,7 @@ export const CheckoutForm = ({
       <div className="grid gap-6">
         {error?.field === 'form' && (
           <Alert variant="destructive" role="alert">
-            <AlertTitle>Order not placed</AlertTitle>
+            <AlertTitle>We couldn’t complete your order</AlertTitle>
             <AlertDescription>{error.message}</AlertDescription>
           </Alert>
         )}

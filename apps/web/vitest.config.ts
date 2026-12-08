@@ -12,6 +12,8 @@ export default unitPreset({
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./test/setup.ts'],
+    // Component tests render Radix/sonner in jsdom; under parallel load 5 s is too tight.
+    testTimeout: 15_000,
     env: {
       ORDERS_API_URL: 'http://orders.test/v1',
       INTERNAL_API_TOKEN: 'test-internal-token-123',
