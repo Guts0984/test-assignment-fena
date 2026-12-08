@@ -84,7 +84,7 @@ docker compose run --rm toolbox pnpm --filter @fena/domain test --watch   # fast
 
 Adding a shadcn component: `docker compose run --rm toolbox pnpm --filter web dlx shadcn@4 add <name>`.
 
-`toolbox` = `node:26-alpine` + pnpm, repo bind-mounted at `/app`, `node_modules` + pnpm store in named volumes (avoids host/container native-module mismatch, e.g. argon2, and slow bind-mount I/O on macOS/Windows). Defined in `compose.yaml` under `profiles: [tools]`, so `docker compose up` doesn't start it. Only `git`/`gh` run on the host.
+`toolbox` = `node:24-alpine` + pnpm, repo bind-mounted at `/app`, `node_modules` + pnpm store in named volumes (avoids host/container native-module mismatch, e.g. argon2, and slow bind-mount I/O on macOS/Windows). Defined in `compose.yaml` under `profiles: [tools]`, so `docker compose up` doesn't start it. Only `git`/`gh` run on the host.
 
 URLs: app + BFF `http://localhost:8080` (`/api/*` = BFF), Mailpit `http://localhost:8025`. The Orders API is not published; debug it with `docker compose exec web wget -qO- --header "X-Internal-Token: …" http://nginx:8081/v1/health`. Demo password for all seeded customers: `Password123!` (see `docs/db.md`).
 

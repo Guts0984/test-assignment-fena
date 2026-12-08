@@ -25,3 +25,4 @@ apps/e2e/.auth/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+next-env.d.ts

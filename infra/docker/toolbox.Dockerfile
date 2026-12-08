@@ -1,5 +1,5 @@
 # Dev toolbox: every Node/pnpm command runs here (host needs only Docker, git, gh).
-FROM node:26-alpine
+FROM node:24-alpine
 # git: lint-staged/husky inspect the index; bash: hook scripts.
 RUN apk add --no-cache git bash \
  && npm i -g pnpm@12 \
